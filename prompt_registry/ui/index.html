@@ -1,0 +1,712 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Common Registry</title>
+<style>
+:root{
+  /* light theme from the style reference: one violet action colour, pastel surfaces, soft shadow */
+  --violet:#6161ff;--ink:#333;--slate:#535768;--mist:#d0d4e4;--pebble:#dddfeb;--cloud:#f5f6f8;--snow:#fff;
+  --mint:#bcfe90;--sky:#abf0ff;--lavender:#eddff7;--wash:#dbdbff;--peach:#ffe2c8;--rose:#ffd5d9;
+  --shadow:rgba(205,208,223,.4) 0 2px 48px 0;--lift:rgba(0,0,0,.15) 0 5px 45px 0;
+  --font:'Poppins','Manrope','DM Sans','Plus Jakarta Sans',ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;font:400 16px/1.5 var(--font);letter-spacing:-.01em;background:var(--cloud);color:var(--ink)}
+header{position:sticky;top:0;z-index:6;display:flex;gap:16px;align-items:center;justify-content:space-between;
+  padding:12px 24px;background:var(--snow);box-shadow:0 1px 0 var(--pebble)}
+h1{font-size:20px;font-weight:500;letter-spacing:-.22px;margin:0;display:flex;align-items:center;gap:10px}
+h1::before{content:"";width:14px;height:14px;border-radius:50%;background:var(--violet)}
+h2{font-size:24px;font-weight:500;letter-spacing:-.36px;line-height:1.3;margin:8px 0 16px}
+h3{font-size:18px;font-weight:500;margin:24px 0 8px}h4{font-size:16px;font-weight:500;margin:16px 0 8px}
+#who{font-size:14px;color:var(--slate)}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{border:1px solid transparent;border-radius:160px;background:transparent;color:var(--slate);
+  padding:8px 20px;font-weight:500;cursor:pointer}
+nav button:hover{background:var(--snow);border-color:var(--pebble)}
+nav button[aria-selected=true]{background:var(--violet);color:var(--snow)}
+main{max-width:1200px;margin:32px auto 64px;padding:24px;background:var(--snow);border-radius:24px;box-shadow:var(--shadow)}
+:focus-visible{outline:3px solid var(--violet);outline-offset:2px}
+button,input,select,textarea{font:inherit;color:inherit;letter-spacing:inherit}
+button.act{background:var(--violet);color:var(--snow);border:0;border-radius:160px;padding:10px 24px;font-weight:500;cursor:pointer;
+  transition:box-shadow .15s}
+button.act:hover:not(:disabled){box-shadow:var(--lift)}
+button.act:disabled,button.sec:disabled{opacity:.45;cursor:not-allowed}
+button.lnk{background:none;border:0;color:var(--violet);font-weight:500;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:0}
+details>summary{cursor:pointer;font-weight:500;color:var(--slate);margin:16px 0 8px}
+input[type=text],input[type=number],select,textarea{background:var(--snow);border:1px solid var(--pebble);border-radius:6px;
+  padding:9px 12px;width:100%}
+input:hover,select:hover,textarea:hover{border-color:var(--mist)}
+textarea{font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;min-height:6rem}
+label{font-size:14px;font-weight:500;color:var(--slate)}
+.f{display:flex;flex-direction:column;gap:4px;margin:8px 0}
+.f.chk{flex-direction:row;align-items:center;gap:8px}.f.chk input{width:auto;accent-color:var(--violet)}
+.row{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end}.row>.f{flex:1;min-width:10rem}
+.tw{overflow-x:auto;margin:8px 0;border:1px solid var(--mist);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:10px 12px;text-align:left;vertical-align:top;border-bottom:1px solid var(--pebble)}
+tbody tr:last-child>*{border-bottom:0}
+thead th{background:var(--cloud);color:var(--slate);font-size:13px;font-weight:500;white-space:nowrap}
+tbody th{font-weight:500}
+tr.total>*{background:var(--cloud);font-weight:500}
+tr.sel{outline:2px solid var(--violet)}
+.badge{display:inline-block;border-radius:6px;padding:2px 8px;margin-right:4px;font-size:13px;font-weight:500;background:var(--wash);color:var(--ink)}
+.badge.ok{background:var(--mint)}.badge.bad{background:var(--rose);color:#7a1a1a}.badge.warn{background:var(--peach);color:#6b3a00}
+.ok{color:#1f6b33}.bad{color:#a4262c}.warn{color:#7a4100}.mut{color:var(--slate)}
+pre{background:var(--cloud);border-radius:12px;padding:12px 16px;overflow:auto;max-height:22rem;white-space:pre-wrap;word-break:break-word;
+  margin:4px 0;font-size:13px}
+code{font-size:13px}
+.card{border:1px solid var(--mist);border-radius:24px;padding:24px;margin:16px 0;background:var(--snow);box-shadow:var(--shadow)}
+fieldset{border:1px solid var(--pebble);border-radius:12px;margin:8px 0;padding:8px 16px}
+#msg{position:sticky;top:64px;z-index:5;max-width:1200px;margin:0 auto;padding:0 24px;min-height:0;font-size:14px;font-weight:500}
+#msg:not(:empty){margin-top:16px;padding:10px 24px;border-radius:160px;background:var(--wash)}
+#msg.err:not(:empty){background:var(--rose);color:#7a1a1a}#msg.good:not(:empty){background:var(--mint);color:var(--ink)}
+header{display:grid;grid-template-columns:auto 1fr auto;gap:24px}
+header nav{margin:0;padding:0;justify-content:center}
+#who{display:flex;align-items:center;gap:8px}#who .badge{font-size:12px}
+.hero{max-width:1200px;margin:0 auto;padding:56px 24px 8px}
+.eyebrow{margin:0 0 8px;font-size:12px;font-weight:500;letter-spacing:.2em;text-transform:uppercase;color:var(--slate)}
+.display{font-size:48px;font-weight:300;line-height:1.15;letter-spacing:-.02em;margin:0 0 16px;max-width:26ch}
+.grad{background:linear-gradient(90deg,#c2359f,#c2359f 31%,#b86200 88%);  /* the reference stops (#fe81e4, #fda900) fall below 3:1 contrast */
+-webkit-background-clip:text;background-clip:text;color:transparent}
+.lede{margin:0 0 32px;color:var(--slate);font-size:18px;max-width:60ch}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
+.stat{border-radius:24px;padding:24px;display:flex;flex-direction:column;gap:4px}
+.stat strong{font-size:36px;font-weight:300;letter-spacing:-.54px;line-height:1.2}.stat span{font-size:14px;font-weight:500}
+button.sec{background:transparent;color:var(--ink);border:1px solid var(--slate);border-radius:160px;padding:9px 20px;font-weight:500;cursor:pointer;white-space:nowrap}
+button.sec:hover{background:var(--cloud)}
+.row>.f:has(>button){flex:0 0 auto;min-width:0}
+.av{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;border:2px solid var(--snow);font-size:11px;font-weight:700;color:var(--ink);flex:none}
+.who{display:inline-flex;align-items:center;gap:8px}
+.badge.env-dev{background:var(--sky)}.badge.env-uat{background:var(--lavender)}.badge.env-prod{background:var(--mint)}
+main>h2:first-child,main>*:first-child>h2:first-child{margin-top:0}
+.hero{display:grid;grid-template-columns:1.3fr 1fr;gap:32px;align-items:center}.hero[hidden]{display:none}
+.art{width:100%;max-width:440px;height:auto}.art-t{font:500 14px var(--font);fill:#333}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px;margin:16px 0 24px}
+.tile{border:1px solid var(--mist);border-radius:24px;padding:20px 24px;display:flex;flex-direction:column;gap:2px;background:var(--snow)}
+.tile[style]{border-color:transparent}
+.tl{font-size:13px;font-weight:500;color:var(--slate)}
+.tile strong{font-size:36px;font-weight:300;letter-spacing:-.54px;line-height:1.2}
+.ts{font-size:12px;color:var(--slate)}
+.delta{font-size:13px;font-weight:500;color:var(--slate)}.delta.up{color:#006c10}.delta.down{color:#a4262c}
+.board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:16px 0}
+.board>.card{margin:0}.board>.wide{grid-column:1/-1}
+.viz{margin:0}.viz figcaption{display:flex;flex-direction:column;gap:2px;margin-bottom:12px}
+.viz figcaption strong{font-size:18px;font-weight:500}.viz figcaption span{font-size:13px;color:var(--slate)}
+.chart{display:block;width:100%;height:auto;overflow:visible}.scroll{overflow-x:auto}
+.chart .tk{font:12px var(--font);fill:var(--slate);font-variant-numeric:tabular-nums}.chart .tk.strong{fill:var(--ink);font-weight:500}
+.chart .vl{font:500 12px var(--font);fill:var(--ink)}
+.chart .cell{font:500 14px var(--font);fill:var(--ink)}.chart .cell.inv{fill:#fff}
+.chart .mark{cursor:default;outline:none}.chart .mark[role=button]{cursor:pointer}
+.chart path.mark:hover,.chart rect.mark:hover,.chart .mark:focus-visible{filter:brightness(.92)}
+.chart .mark:focus-visible{stroke:var(--ink);stroke-width:2}
+.legend{display:flex;flex-wrap:wrap;gap:16px;margin:0 0 12px;font-size:13px;color:var(--slate)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:4px;color:#fff;font:700 10px var(--font);font-style:normal}
+.tip{position:fixed;z-index:20;pointer-events:none;background:var(--snow);border:1px solid var(--mist);border-radius:12px;
+  box-shadow:var(--lift);padding:8px 12px;font-size:13px;max-width:280px}.tip strong{display:block;font-weight:500}
+.verdict{display:flex;align-items:center;gap:16px;padding:20px 24px;border-radius:24px;margin:8px 0 16px;flex-wrap:wrap}
+.verdict.ok{background:#e4ffd2}.verdict.bad{background:#ffe7ea}
+.verdict .vi{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:#fff;font-weight:700;font-size:20px}
+.verdict.adv{background:#fff1cc}.verdict.adv .vi{background:#fbb315;color:#0b0b0b}
+.verdict.ok .vi{background:#0aac23}.verdict.bad .vi{background:#dc3c3d}
+.verdict strong{font-size:20px;font-weight:500}
+.meter{display:flex;gap:2px;margin-left:auto}.meter i{width:14px;height:24px;border-radius:4px}
+.meter i.m-ok{background:#0aac23}.meter i.m-no{background:#dc3c3d}
+.pipe{display:grid;grid-template-columns:110px 1fr;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--pebble)}
+.pipe:last-child{border-bottom:0}.pa{font-weight:500;overflow:hidden;text-overflow:ellipsis}
+.pipe ol{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;list-style:none;margin:0;padding:0}
+.stage{position:relative;border-radius:12px;padding:8px 12px;display:flex;flex-direction:column;font-size:14px}
+.stage:not(:last-child)::after{content:"→";position:absolute;right:-16px;top:50%;transform:translateY(-50%);color:var(--slate)}
+.stage.env-dev{background:var(--sky)}.stage.env-uat{background:var(--lavender)}.stage.env-prod{background:var(--mint)}
+.stage.empty{background:var(--cloud)}.se{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--slate)}
+.feed{list-style:none;margin:0;padding:0}.feed li{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--pebble)}
+.feed li:last-child{border-bottom:0}.feed .av{width:32px;height:32px}
+.empty{display:flex;flex-direction:column;align-items:center;padding:16px;text-align:center}.empty p{margin:4px 0 0}
+@media(max-width:900px){.board{grid-template-columns:1fr}.hero{grid-template-columns:1fr}#art{display:none}}
+@media(max-width:900px){header{grid-template-columns:1fr auto}header nav{grid-column:1/-1;grid-row:2;justify-content:flex-start}.display{font-size:36px}}
+@media(max-width:640px){main{border-radius:0;margin:16px 0 0}nav{padding:0 12px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Common Registry</h1>
+  <nav role="tablist" aria-label="Sections" id="tabs"></nav>
+  <div id="who" class="mut">loading user...</div>
+</header>
+<section class="hero" id="hero" aria-labelledby="hero-h">
+  <div>
+    <p class="eyebrow">Prompt and contract registry</p>
+    <h2 id="hero-h" class="display">Ship prompts <span class="grad">without breaking</span> what already works.</h2>
+    <p class="lede">Version every prompt with its contract, test it against live, and release it env by env with a reason on record.</p>
+  </div>
+  <div id="art" aria-hidden="true"></div>
+</section>
+<div id="msg" role="status" aria-live="polite"></div>
+<main id="main"></main>
+<script>
+"use strict";
+// ---- helpers ----
+const h = (tag, attrs, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k in e && k !== "list") e[k] = v; else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kids.flat(Infinity)) if (k != null && k !== false) e.append(k.nodeType ? k : String(k));
+  return e;
+};
+const $ = id => document.getElementById(id);
+const say = (t, bad) => { const m = $("msg"); m.textContent = t; m.className = bad ? "err" : "good"; };
+const fmtErr = d => {
+  if (typeof d === "string") return d;
+  if (Array.isArray(d)) return d.map(x => (x.loc ? x.loc.filter(p => p !== "body").join(".") + ": " : "") + (x.msg || JSON.stringify(x))).join("; ");
+  return JSON.stringify(d);
+};
+async function api(path, opt = {}) {
+  const o = { method: opt.method || "GET", headers: {} };
+  if (opt.body !== undefined) { o.headers["Content-Type"] = "application/json"; o.body = JSON.stringify(opt.body); }
+  const r = await fetch("/api" + path, o);
+  const txt = await r.text();
+  let data = null; try { data = txt ? JSON.parse(txt) : null; } catch { data = txt; }
+  if (!r.ok) throw new Error(fmtErr(data && data.detail !== undefined ? data.detail : data) || r.statusText);
+  return data;
+}
+const qs = o => { const p = new URLSearchParams(); for (const [k, v] of Object.entries(o)) if (v !== "" && v != null) p.set(k, v); const s = p.toString(); return s ? "?" + s : ""; };
+const guard = (fn) => async (...a) => { try { await fn(...a); } catch (e) { say(e.message, true); } };
+const json = v => JSON.stringify(v, null, 2);
+const pre = v => h("pre", {}, typeof v === "string" ? v : json(v));
+const short = (v, n = 60) => { const s = typeof v === "string" ? v : JSON.stringify(v); return s && s.length > n ? s.slice(0, n) + "..." : s; };
+const can = role => me.roles.includes(role);
+const canDeploy = () => can("approver");  // set_deployment: approvers anywhere; the eval job (not a person) in dev
+const date = s => s ? new Date(s).toLocaleString() : "";
+let uid = 0;
+const field = (label, input) => { const id = "f" + ++uid; input.id = id; return h("div", { className: "f" }, h("label", { htmlFor: id }, label), input); };
+const check = (label, input) => { const id = "f" + ++uid; input.id = id; return h("div", { className: "f chk" }, input, h("label", { htmlFor: id }, label)); };
+const txt = (label, v = "") => field(label, h("input", { type: "text", value: v }));
+const num = (label, v, min, max) => field(label, h("input", { type: "number", value: v, min, max }));
+const area = (label, v = "") => field(label, h("textarea", { value: v, spellcheck: false }));
+const val = f => f.querySelector("input,textarea,select");
+const parseJ = (f, label) => { try { return JSON.parse(val(f).value); } catch (e) { throw new Error(label + " is not valid JSON: " + e.message); } };
+const table = (heads, rows, empty = "Nothing to show.") => rows.length
+  ? h("div", { className: "tw" }, h("table", {}, h("thead", {}, h("tr", {}, heads.map(x => h("th", { scope: "col" }, x)))),
+      h("tbody", {}, rows)))
+  : h("p", { className: "mut" }, empty);
+const td = (...k) => h("td", {}, ...k);
+const rowHead = (k) => h("th", { scope: "row" }, k);
+const badge = (t, cls = "") => h("span", { className: "badge " + cls }, t);
+const statusCls = s => ({ passed: "ok", failed: "bad", error: "bad", pending: "warn", advisory: "warn" }[s] || "mut");
+const pick = (label, options, onchange) => field(label, h("select", { onchange }, options.map(o => h("option", { value: o }, o))));
+const ENVS = ["dev", "uat", "prod"];
+const TINTS = ["#eddff7", "#abf0ff", "#bcfe90", "#dbdbff", "#d1faff"];
+const avatar = name => h("span", { className: "av", "aria-hidden": "true",
+  style: `background:${TINTS[[...String(name)].reduce((a, c) => a + c.charCodeAt(0), 0) % TINTS.length]}` },
+  String(name || "?").slice(0, 2).toUpperCase());
+const person = name => h("span", { className: "who" }, avatar(name), name);
+
+// ---- charts: inline SVG, no library. Specs follow the dataviz method: thin bars with 4px rounded data-ends,
+// 2px lines, >=8px ringed markers, 2px surface gaps, hairline grid, hover + keyboard tooltip on every mark.
+const NS = "http://www.w3.org/2000/svg";
+const s = (tag, attrs = {}, ...kids) => {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) if (v != null) e.setAttribute(k, v);
+  for (const k of kids.flat(Infinity)) if (k != null) e.append(k.nodeType ? k : String(k));
+  return e;
+};
+const C = { cand: "#6161ff", base: "#a3a8bd", wash: "rgba(97,97,255,.10)", grid: "#e7e8ee", axis: "#c2c5d0" };
+// status colours are reserved for state and always travel with an icon and a label
+const STATUS = {
+  passed: { c: "#0aac23", i: "✓", l: "passed" }, advisory: { c: "#fbb315", i: "!", l: "advisory" },
+  failed: { c: "#dc3c3d", i: "✕", l: "failed" }, error: { c: "#f18a59", i: "▲", l: "error" },
+  pending: { c: "#c9ccd8", i: "○", l: "pending" },
+  ok: { c: "#0aac23", i: "✓", l: "passing" }, major: { c: "#f18a59", i: "▲", l: "major" }, critical: { c: "#dc3c3d", i: "✕", l: "critical" } };
+const RAMP = ["#eeeeff", "#d4d4ff", "#b4b4ff", "#9191ff", "#6161ff", "#4646d8", "#2f2fa8"];  // sequential, one hue
+const tip = h("div", { className: "tip", role: "tooltip", hidden: true });
+document.body.append(tip);
+function hover(el, lines, onclick) {
+  el.setAttribute("tabindex", "0"); el.setAttribute("role", onclick ? "button" : "img");
+  el.setAttribute("aria-label", lines.join(", ")); el.classList.add("mark");
+  const show = e => {
+    tip.replaceChildren(...lines.map((l, i) => h(i ? "div" : "strong", {}, l))); tip.hidden = false;
+    const b = el.getBoundingClientRect(), x = e.type === "mousemove" ? e.clientX : b.x + b.width / 2, y = e.type === "mousemove" ? e.clientY : b.y;
+    tip.style.left = Math.max(8, Math.min(x + 14, innerWidth - tip.offsetWidth - 8)) + "px";
+    tip.style.top = Math.max(8, y - tip.offsetHeight - 12) + "px";
+  };
+  const hide = () => { tip.hidden = true; };
+  el.addEventListener("mousemove", show); el.addEventListener("focus", show);
+  el.addEventListener("mouseleave", hide); el.addEventListener("blur", hide);
+  if (onclick) { el.addEventListener("click", onclick); el.addEventListener("keydown", e => { if (e.key === "Enter") onclick(); }); }
+  return el;
+}
+const pct = v => v == null || isNaN(v) ? "–" : Math.round(v) + "%";
+// vertical bar with a 4px rounded top, square at the baseline
+const vbar = (x, y, w, hh, r = 4) => { r = Math.min(r, hh, w / 2);
+  return `M${x},${y + hh}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + hh}Z`; };
+// horizontal bar with a 4px rounded right end
+const hbar = (x, y, w, hh, r = 4) => { r = Math.min(r, w, hh / 2);
+  return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + hh - r}Q${x + w},${y + hh} ${x + w - r},${y + hh}H${x}Z`; };
+const legend = items => h("div", { className: "legend" }, items.map(it =>
+  h("span", {}, h("i", { style: `background:${it.color}` }, it.icon || ""), it.name)));
+const figure = (title, sub, ...kids) => h("figure", { className: "viz" },
+  h("figcaption", {}, h("strong", {}, title), sub ? h("span", {}, sub) : null), ...kids);
+function grid(svg, L, R, T, ph, W, max, ticks, f) {
+  for (const t of ticks) { const y = T + ph - ph * t / max;
+    svg.append(s("line", { x1: L, x2: W - R, y1: y, y2: y, stroke: t ? C.grid : C.axis, "stroke-width": 1 }),
+      s("text", { x: L - 8, y: y + 4, "text-anchor": "end", class: "tk" }, f(t))); }
+}
+
+function groupedBars({ cats, series, max = 100, f = pct, label }) {
+  const bw = 24, gap = 2, gw = series.length * bw + (series.length - 1) * gap;
+  const L = 44, R = 8, T = 20, B = 30, H = 230, band = Math.max(gw + 36, 80), W = L + R + band * cats.length, ph = H - T - B;
+  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart", style: `max-width:${W}px`, role: "group", "aria-label": label });
+  grid(svg, L, R, T, ph, W, max, [0, max / 2, max], f);
+  cats.forEach((c, i) => {
+    const gx = L + i * band + (band - gw) / 2;
+    series.forEach((se, j) => {
+      const v = se.values[i]; if (v == null) return;
+      const hh = Math.max(ph * v / max, 2), x = gx + j * (bw + gap), y = T + ph - hh;
+      svg.append(hover(s("path", { d: vbar(x, y, bw, hh), fill: se.color }), [c, `${se.name}: ${f(v)}`]));
+      if (se.label) svg.append(s("text", { x: x + bw / 2, y: y - 6, "text-anchor": "middle", class: "vl" }, f(v)));
+    });
+    svg.append(s("text", { x: gx + gw / 2, y: H - 10, "text-anchor": "middle", class: "tk" }, c));
+  });
+  return [series.length > 1 ? legend(series) : null, h("div", { className: "scroll" }, svg)];
+}
+
+function lineChart({ pts, max = 100, f = pct, label, onpick, W = 1100 }) {
+  const H = 240, L = 44, R = 28, T = 20, B = 30, ph = H - T - B, pw = W - L - R;
+  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart", role: "group", "aria-label": label });
+  grid(svg, L, R, T, ph, W, max, [0, max / 2, max], f);
+  const X = i => pts.length > 1 ? L + i * pw / (pts.length - 1) : L + pw / 2, Y = v => T + ph - ph * v / max;
+  const d = pts.map((p, i) => `${i ? "L" : "M"}${X(i)},${Y(p.y)}`).join("");
+  if (pts.length > 1) svg.append(s("path", { d: `${d}L${X(pts.length - 1)},${T + ph}L${X(0)},${T + ph}Z`, fill: C.wash }));
+  svg.append(s("path", { d, fill: "none", stroke: C.cand, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+  const cross = s("line", { y1: T, y2: T + ph, stroke: C.axis, "stroke-width": 1, visibility: "hidden" });
+  svg.append(cross);
+  const every = Math.ceil(pts.length / 8);
+  pts.forEach((p, i) => {
+    const x = X(i), y = Y(p.y);
+    if (i % every === 0 || i === pts.length - 1) svg.append(s("text", { x, y: H - 10, "text-anchor": "middle", class: "tk" }, p.x));
+    svg.append(s("circle", { cx: x, cy: y, r: 4, fill: C.cand, stroke: "#fff", "stroke-width": 2 }));
+    const hit = s("rect", { x: x - pw / Math.max(pts.length, 2) / 2, y: T, width: pw / Math.max(pts.length, 2), height: ph, fill: "transparent" });
+    hit.addEventListener("mouseenter", () => { cross.setAttribute("x1", x); cross.setAttribute("x2", x); cross.setAttribute("visibility", "visible"); });
+    hit.addEventListener("mouseleave", () => cross.setAttribute("visibility", "hidden"));
+    svg.append(hover(hit, p.tip, onpick && (() => onpick(p))));
+  });
+  const last = pts[pts.length - 1];
+  if (last) svg.append(s("text", { x: X(pts.length - 1) + 8, y: Y(last.y) - 8, class: "vl" }, f(last.y)));
+  return svg;
+}
+
+function stackBars({ rows, keys, label, W = 530 }) {  // 100% stacked, one row per entity, 2px surface gaps
+  const L = 110, R = 48, rowH = 24, gapY = 16, T = 4, H = T + rows.length * (rowH + gapY), pw = W - L - R;
+  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart", role: "group", "aria-label": label });
+  rows.forEach((r, i) => {
+    const y = T + i * (rowH + gapY), total = keys.reduce((a, k) => a + (r.counts[k] || 0), 0);
+    svg.append(s("text", { x: L - 10, y: y + rowH / 2 + 5, "text-anchor": "end", class: "tk strong" }, r.name));
+    let x = L; const present = keys.filter(k => r.counts[k]);
+    present.forEach((k, j) => {
+      const n = r.counts[k], w = Math.max(pw * n / total - (j < present.length - 1 ? 2 : 0), 2), st = STATUS[k];
+      const d = j === present.length - 1 ? hbar(x, y, w, rowH) : `M${x},${y}h${w}v${rowH}h${-w}Z`;
+      svg.append(hover(s("path", { d, fill: st.c }), [r.name, `${st.i} ${st.l}: ${n} of ${total} (${pct(100 * n / total)})`]));
+      x += w + 2;
+    });
+    svg.append(s("text", { x: W - R + 8, y: y + rowH / 2 + 5, class: "tk" }, String(total)));
+  });
+  return [legend(keys.map(k => ({ name: STATUS[k].l, color: STATUS[k].c, icon: STATUS[k].i }))), svg];
+}
+
+function hbars({ items, label, f = String, W = 1100 }) {  // single series: no legend, value labels at the bar ends
+  const L = 120, R = 56, rowH = 20, gapY = 12, H = 4 + items.length * (rowH + gapY), pw = W - L - R;
+  const max = Math.max(1, ...items.map(i => i.value));
+  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart", role: "group", "aria-label": label });
+  svg.append(s("line", { x1: L, x2: L, y1: 0, y2: H, stroke: C.axis }));
+  items.forEach((it, i) => {
+    const y = 4 + i * (rowH + gapY), w = Math.max(pw * it.value / max, 2);
+    svg.append(s("text", { x: L - 10, y: y + rowH / 2 + 5, "text-anchor": "end", class: "tk strong" }, it.label),
+      hover(s("path", { d: hbar(L, y, w, rowH), fill: C.cand }), [it.label, it.tip || f(it.value)]),
+      s("text", { x: L + w + 8, y: y + rowH / 2 + 5, class: "vl" }, f(it.value)));
+  });
+  return svg;
+}
+
+function heatmap({ rowsL, colsL, m, label, rowTitle, colTitle }) {
+  const cw = 72, ch = 44, L = 96, T = 40, W = L + colsL.length * (cw + 2), H = T + rowsL.length * (ch + 2) + 4;
+  const max = Math.max(1, ...m.flat());
+  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart", style: `max-width:${W}px`, role: "group", "aria-label": label });
+  svg.append(s("text", { x: L + (W - L) / 2, y: 12, "text-anchor": "middle", class: "tk strong" }, colTitle));
+  colsL.forEach((c, j) => svg.append(s("text", { x: L + j * (cw + 2) + cw / 2, y: T - 8, "text-anchor": "middle", class: "tk" }, c)));
+  rowsL.forEach((r, i) => {
+    const y = T + i * (ch + 2);
+    svg.append(s("text", { x: L - 10, y: y + ch / 2 + 5, "text-anchor": "end", class: "tk" }, r));
+    colsL.forEach((c, j) => {
+      const v = m[i][j], step = v ? Math.min(RAMP.length - 1, Math.ceil(v / max * (RAMP.length - 1))) : -1;
+      const x = L + j * (cw + 2);
+      svg.append(hover(s("rect", { x, y, width: cw, height: ch, rx: 4, fill: step < 0 ? "#f5f6f8" : RAMP[step] }),
+        [`${rowTitle} ${r}, ${colTitle.toLowerCase()} ${c}`, `${v} outputs`]),
+        s("text", { x: x + cw / 2, y: y + ch / 2 + 5, "text-anchor": "middle", class: "cell" + (step >= 4 ? " inv" : "") }, String(v)));
+    });
+  });
+  svg.append(s("text", { x: 12, y: T + (H - T) / 2, class: "tk strong", transform: `rotate(-90 12 ${T + (H - T) / 2})`, "text-anchor": "middle" }, rowTitle));
+  return svg;
+}
+
+const tile = (label, value, sub, delta, tint) => h("div", { className: "tile", style: tint ? `background:${tint}` : null },
+  h("span", { className: "tl" }, label), h("strong", {}, value),
+  delta ? h("span", { className: "delta " + (delta.good === true ? "up" : delta.good === false ? "down" : "") }, delta.text) : null,
+  sub ? h("span", { className: "ts" }, sub) : null);
+const tiles = (...t) => h("div", { className: "tiles" }, t);
+function delta(c, b, higherBetter, f) {
+  if (b == null || c == null) return null;
+  const d = c - b;
+  return { text: `${d > 0 ? "▲" : d < 0 ? "▼" : "■"} ${f(Math.abs(d))} vs live`, good: d === 0 ? null : (d > 0) === higherBetter };
+}
+
+// decorative hero picture: prompt cards pass a gate into dev, uat and prod
+function heroArt() {
+  const card = (x, y, fill) => s("g", {}, s("rect", { x, y, width: 150, height: 96, rx: 18, fill, stroke: "#d0d4e4" }),
+    s("rect", { x: x + 18, y: y + 22, width: 70, height: 10, rx: 5, fill: "#333", opacity: .75 }),
+    s("rect", { x: x + 18, y: y + 44, width: 110, height: 8, rx: 4, fill: "#535768", opacity: .35 }),
+    s("rect", { x: x + 18, y: y + 60, width: 90, height: 8, rx: 4, fill: "#535768", opacity: .35 }));
+  const pill = (y, label, fill) => s("g", {}, s("rect", { x: 330, y, width: 96, height: 34, rx: 17, fill }),
+    s("text", { x: 378, y: y + 22, "text-anchor": "middle", class: "art-t" }, label));
+  return s("svg", { viewBox: "0 0 440 250", class: "art" },
+    card(8, 104, "#eddff7"), card(22, 72, "#abf0ff"), card(36, 40, "#ffffff"),
+    s("path", { d: "M196 120 H244", stroke: "#535768", "stroke-width": 2, "stroke-dasharray": "4 6", "stroke-linecap": "round" }),
+    s("circle", { cx: 272, cy: 120, r: 28, fill: "#6161ff" }),
+    s("path", { d: "M260 120 l8 8 l16 -17", stroke: "#fff", "stroke-width": 4, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" }),
+    s("path", { d: "M300 120 C 312 120 312 62 328 62 M300 120 H328 M300 120 C 312 120 312 178 328 178", stroke: "#535768", "stroke-width": 2, fill: "none" }),
+    pill(45, "dev", "#abf0ff"), pill(103, "uat", "#eddff7"), pill(161, "prod", "#bcfe90"));
+}
+
+// ---- overview ----
+async function overviewView(root, goto) {
+  const [vs, rs] = await Promise.all([api("/versions"), api("/runs")]);
+  const isJudge = a => a === "judge" || a.endsWith(".judge");
+  const byId = Object.fromEntries(vs.map(v => [v.id, v]));
+  const agents = [...new Set(vs.map(v => v.agent))].filter(a => !isJudge(a)).sort();
+  const cases = (await Promise.all(agents.map(a => api("/cases" + qs({ agent: a })).catch(() => [])))).flat();
+  const evald = rs.filter(r => ["passed", "failed", "advisory"].includes(r.status) && r.results?.candidate).sort((a, b) => a.id - b.id);
+  const passed = evald.filter(r => r.status === "passed").length;
+  const live = vs.filter(v => v.deployments?.prod?.enabled).length;
+  root.append(h("h2", {}, "Overview"), tiles(
+    tile("Prompt versions", String(vs.length), `${agents.length} agent${agents.length === 1 ? "" : "s"}`, null, "#eddff7"),
+    tile("Live in prod", String(live), `of ${agents.length} agents`, null, "#bcfe90"),
+    tile("Gate pass rate", evald.length ? pct(100 * passed / evald.length) : "–", `${passed} of ${evald.length} evaluated runs`, null, "#abf0ff"),
+    tile("Test cases", String(cases.length), `${cases.filter(c => c.critical).length} critical`),
+    tile("Waiting to evaluate", String(rs.filter(r => r.status === "pending").length), "pending runs")));
+  const trend = evald.slice(-30).map(r => { const a = r.results.candidate.all;
+    return { x: "#" + r.id, y: a.cases ? 100 * a.passing / a.cases : 0, id: r.id,
+      tip: [`Run #${r.id}, ${byId[r.version_id]?.agent ?? "?"}`, `passing ${a.passing} of ${a.cases} (${pct(100 * a.passing / a.cases)})`, `gate ${r.status}`] }; });
+  const outcomes = agents.map(a => { const counts = {};
+    for (const r of rs) if (byId[r.version_id]?.agent === a) counts[r.status] = (counts[r.status] || 0) + 1;
+    return { name: a, counts }; }).filter(r => Object.keys(r.counts).length);
+  const pipeline = agents.map(a => h("div", { className: "pipe" }, h("strong", { className: "pa" }, a),
+    h("ol", {}, ENVS.map(e => { const v = vs.find(v => v.agent === a && v.deployments?.[e]?.enabled);
+      return h("li", { className: "stage env-" + e + (v ? "" : " empty") }, h("span", { className: "se" }, e),
+        v ? h("button", { className: "lnk", type: "button", onclick: () => goto("versions", v.id) }, "#" + v.id) : h("span", { className: "mut" }, "nothing live")); }))));
+  const events = vs.flatMap(v => Object.entries(v.deployments || {}).flatMap(([e, d]) => (d.history || []).map(x => ({ ...x, env: e, v }))))
+    .sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 8);
+  root.append(h("div", { className: "board" },
+    h("section", { className: "card wide" }, figure("Gate pass rate by run", "share of test cases passing, candidate version",
+      trend.length ? lineChart({ pts: trend, label: "Pass rate by run", onpick: p => goto("runs", p.id) }) : empty("No evaluated runs yet."))),
+    h("section", { className: "card" }, figure("Run outcomes by agent", "every eval run so far",
+      outcomes.length ? stackBars({ rows: outcomes, keys: ["passed", "advisory", "failed", "error", "pending"], label: "Run outcomes by agent" }) : empty("No runs yet."))),
+    h("section", { className: "card" }, figure("Release pipeline", "what is live where", pipeline.length ? pipeline : empty("No agents yet."))),
+    h("section", { className: "card wide" }, figure("Recent deployments", null, events.length ? h("ul", { className: "feed" }, events.map(x =>
+      h("li", {}, avatar(x.by), h("div", {}, h("div", {}, h("strong", {}, x.by), ` ${x.enabled ? "enabled" : "disabled"} `,
+        h("strong", {}, x.v.agent), ` #${x.v.id} in `, badge(x.env, "env-" + x.env)),
+        h("div", { className: "mut" }, `“${x.why}” · ${date(x.at)}`))))) : empty("No deployments yet.")))));
+}
+const empty = msg => h("div", { className: "empty" }, s("svg", { viewBox: "0 0 120 80", width: 120, height: 80, "aria-hidden": "true" },
+  s("rect", { x: 10, y: 14, width: 100, height: 56, rx: 12, fill: "#f5f6f8", stroke: "#d0d4e4" }),
+  s("rect", { x: 24, y: 30, width: 44, height: 8, rx: 4, fill: "#dbdbff" }), s("rect", { x: 24, y: 46, width: 70, height: 6, rx: 3, fill: "#e6e7ea" })),
+  h("p", { className: "mut" }, msg));
+
+// ---- versions ----
+async function versionsView(root, goto, openId) {
+  const agent = txt("Filter by agent"), list = h("div"), detail = h("div", { tabIndex: -1 }), push = h("div");
+  const load = guard(async () => {
+    const vs = await api("/versions" + qs({ agent: val(agent).value.trim() }));
+    list.replaceChildren(table(["Id", "Agent", "Contract", "Model", "Author", "Created", "Live in"], vs.map(v =>
+      h("tr", {}, rowHead(h("button", { className: "lnk", onclick: () => show(v.id) }, "#" + v.id)),
+        td(h("strong", {}, v.agent)), td(`${v.contract_major}.${v.contract_minor}`), td(v.model), td(person(v.author)), td(date(v.created_at)),
+        td(ENVS.filter(e => v.deployments?.[e]?.enabled).map(e => badge(e, "env-" + e))))), "No versions."));
+  });
+  const show = guard(async id => {
+    const v = await api("/versions/" + id);
+    const why = txt("Why (required)"), env = pick("Environment", ENVS);
+    const call = (path, body, done) => guard(async () => {
+      if (!val(why).value.trim()) throw new Error("Please give a reason.");
+      await api(`/versions/${id}/${path}`, { method: "POST", body });
+      say(done, false); await show(id); await load();
+    });
+    const sel = () => val(env).value;
+    const bP = h("button", { className: "act", type: "button", onclick: () => call("promote", { env: sel(), why: val(why).value.trim() }, `Promoted #${id} to ${sel()}`)() }, "Promote to env");
+    const bE = h("button", { className: "sec", type: "button", onclick: () => call("deployments", { env: sel(), enabled: true, why: val(why).value.trim() }, "Enabled")() }, "Enable in env");
+    const bD = h("button", { className: "sec", type: "button", onclick: () => call("deployments", { env: sel(), enabled: false, why: val(why).value.trim() }, "Disabled")() }, "Disable in env");
+    const gate = () => { const ok = canDeploy(sel()); for (const b of [bP, bE, bD]) { b.disabled = !ok; b.title = ok ? "" : "Your roles cannot deploy to " + sel(); } };
+    val(env).addEventListener("change", gate); gate();
+    detail.replaceChildren(h("section", { className: "card", "aria-label": "Version " + id },
+      h("h2", {}, `Version #${v.id}: ${v.agent} ${v.contract_major}.${v.contract_minor}`),
+      h("p", {}, `Model ${v.model}, by ${v.author}, ${date(v.created_at)}`),
+      h("h3", {}, "Prompt"), pre(v.prompt),
+      ["input_schema", "output_schema", "params", "tools", "retrieval"].map(k => [h("h3", {}, k), pre(v[k])]),
+      h("h3", {}, "Deployments"),
+      Object.keys(v.deployments || {}).length ? Object.entries(v.deployments).map(([e, d]) => [
+        h("h4", {}, e + (d.enabled ? " (enabled)" : " (disabled)")),
+        table(["When", "Enabled", "By", "Why"], (d.history || []).slice().reverse().map(x =>
+          h("tr", {}, td(date(x.at)), td(String(x.enabled)), td(x.by), td(x.why))))]) : h("p", { className: "mut" }, "Never deployed."),
+      h("h3", {}, "Change deployment"), h("div", { className: "row" }, env, why),
+      h("div", { className: "row" }, bP, bE, bD)));
+    detail.focus();
+  });
+  const f = {
+    agent: txt("Agent"), major: num("Contract major", 1, 0), minor: num("Contract minor", 0, 0), model: txt("Model"),
+    prompt: area("Prompt"), in: area("input_schema (JSON)", "{}"), out: area("output_schema (JSON)", "{}"),
+    params: area("params (JSON)", "{}"), tools: area("tools (JSON array)", "[]"), ret: area("retrieval (JSON)", "{}"),
+  };
+  const res = h("p", { "aria-live": "polite" });
+  const submit = guard(async () => {
+    const body = {
+      agent: val(f.agent).value.trim(), contract_major: +val(f.major).value, contract_minor: +val(f.minor).value,
+      model: val(f.model).value.trim(), prompt: val(f.prompt).value,
+      input_schema: parseJ(f.in, "input_schema"), output_schema: parseJ(f.out, "output_schema"),
+      params: parseJ(f.params, "params"), tools: parseJ(f.tools, "tools"), retrieval: parseJ(f.ret, "retrieval"),
+    };
+    const r = await api("/versions", { method: "POST", body });
+    res.replaceChildren(`Created version #${r.version_id}, run `, h("button", { className: "lnk", onclick: () => goto("runs", r.run_id) }, "#" + r.run_id));
+    say("Version pushed", false); load();
+  });
+  push.append(h("details", {}, h("summary", {}, "Push new version"),
+    h("form", { onsubmit: e => { e.preventDefault(); submit(); } },
+      h("div", { className: "row" }, f.agent, f.major, f.minor, f.model), f.prompt,
+      h("div", { className: "row" }, f.in, f.out), h("div", { className: "row" }, f.params, f.tools, f.ret),
+      h("button", { className: "act", type: "submit" }, "Push version"), res)));
+  agent.addEventListener("change", load);
+  root.append(h("h2", {}, "Versions"), h("form", { onsubmit: e => { e.preventDefault(); load(); }, className: "row" }, agent,
+    h("div", { className: "f" }, h("button", { className: "sec", type: "submit" }, "Filter"))), list, detail, push);
+  load(); if (openId) show(openId);
+}
+
+// ---- runs ----
+let pollTimer = null;
+function fmt(x) { return typeof x === "number" ? (Number.isInteger(x) ? x : x.toFixed(3)) : x ?? ""; }
+const KEYS = ["cases", "passing", "critical", "major", "schema_invalid", "precision", "recall", "tokens", "latency_ms"];
+async function runsView(root, goto, openId) {
+  const vid = txt("Version id"), st = txt("Status"), list = h("div"), detail = h("div", { tabIndex: -1 });
+  const load = guard(async () => {
+    const rs = await api("/runs" + qs({ version_id: val(vid).value.trim(), status: val(st).value.trim() }));
+    list.replaceChildren(table(["Id", "Version", "Baseline", "Judge", "Status"], rs.map(r =>
+      h("tr", {}, rowHead(h("button", { className: "lnk", onclick: () => show(r.id) }, "#" + r.id)),
+        td(r.version_id), td(r.baseline_id ?? ""), td(r.judge_id ?? ""), td(badge(r.status, statusCls(r.status))))), "No runs."));
+  });
+  const show = guard(async id => {
+    clearTimeout(pollTimer);
+    const r = await api("/runs/" + id), res = r.results || {};
+    const kids = [h("h2", {}, `Run #${r.id}`), h("p", {}, `Version #${r.version_id}, baseline ${r.baseline_id ?? "none"}, judge ${r.judge_id ?? "none"}, `, badge(r.status, statusCls(r.status)))];
+    if (r.status === "pending") {
+      const rep = num("Repeats (1-10)", 3, 1, 10);
+      kids.push(h("div", { className: "row" }, rep, h("div", { className: "f" }, h("button", { className: "act", type: "button", onclick: guard(async () => {
+        await api(`/runs/${id}/evaluate`, { method: "POST", body: { repeats: +val(rep).value } });
+        say("Evaluation started", false); poll(id, "pending");
+      }) }, "Start evaluation"))));
+    }
+    if (res.error) kids.push(h("h3", {}, "Error"), pre(String(res.error)));
+    kids.push(...evalBody(res, r.status));
+    detail.replaceChildren(...kids); detail.focus();
+  });
+  const poll = (id, was) => { pollTimer = setTimeout(guard(async () => {
+    const r = await api("/runs/" + id);
+    if (r.status !== was) { say(`Run #${id} is now ${r.status}`, false); await show(id); load(); } else poll(id, was);
+  }), 3000); };
+  root.append(h("h2", {}, "Runs"), h("form", { onsubmit: e => { e.preventDefault(); load(); }, className: "row" }, vid, st,
+    h("div", { className: "f" }, h("button", { className: "sec", type: "submit" }, "Filter"))), list, detail);
+  load(); if (openId) show(openId);
+}
+function evalBody(res, status) {
+  const k = [];
+  if (res.checks) {
+    const n = res.checks.filter(c => c.passed).length, ok = n === res.checks.length && (res.passed ?? true);
+    const adv = status === "advisory", cls = adv ? "adv" : ok ? "ok" : "bad";
+    const title = res.agent ? (ok ? "Judge trusted" : "Judge not trusted: its passes stay advisory")
+      : adv ? "Gate passed, advisory only" : ok ? "Gate passed" : "Gate failed";
+    const sub = adv ? `${n} of ${res.checks.length} checks passed, but the judge is not validated for this agent: a person decides`
+      : `${n} of ${res.checks.length} checks passed`;
+    k.push(h("div", { className: "verdict " + cls }, h("span", { className: "vi", "aria-hidden": "true" }, adv ? "!" : ok ? "✓" : "✕"),
+      h("div", {}, h("strong", {}, title), h("div", {}, sub)),
+      h("div", { className: "meter", role: "img", "aria-label": `${n} of ${res.checks.length} checks passed` },
+        res.checks.map(c => h("i", { className: c.passed ? "m-ok" : "m-no", title: c.check })))));
+  }
+  if (res.candidate) {
+    const c = res.candidate.all, b = res.baseline?.all, rate = m => m && m.cases ? 100 * m.passing / m.cases : null;
+    const f3 = v => v == null ? "–" : (Math.round(v * 1000) / 10) + "%", n1 = v => v == null ? "–" : String(Math.round(v));
+    k.push(tiles(
+      tile("Cases passing", pct(rate(c)), `${c.passing} of ${c.cases}`, delta(rate(c), rate(b), true, v => Math.round(v) + " pts"), "#eddff7"),
+      tile("Precision", f3(c.precision), "matched / (matched + extra + wrong)", delta(c.precision, b?.precision, true, v => (Math.round(v * 1000) / 10) + " pts")),
+      tile("Recall", f3(c.recall), "matched / (matched + missing)", delta(c.recall, b?.recall, true, v => (Math.round(v * 1000) / 10) + " pts")),
+      tile("Tokens per case", n1(c.tokens), "mean, all repeats", delta(c.tokens, b?.tokens, false, n1)),
+      tile("Latency", n1(c.latency_ms) + " ms", "mean per call", delta(c.latency_ms, b?.latency_ms, false, v => n1(v) + " ms"))));
+    const strata = Object.keys(res.candidate).filter(x => x !== "all").concat("all");
+    const series = [{ name: "candidate", color: C.cand, label: true, values: strata.map(x => rate(res.candidate[x])) }];
+    if (res.baseline) series.push({ name: "live baseline", color: C.base, values: strata.map(x => rate(res.baseline[x])) });
+    const sev = (name, m) => ({ name, counts: { ok: m.passing, major: m.major, critical: m.critical } });
+    k.push(h("div", { className: "board" },
+      h("section", { className: "card" }, figure("Cases passing by group", "worst of the repeats; values in the table below",
+        groupedBars({ cats: strata.map(x => x === "all" ? "all" : x), series, label: "Cases passing by group" }))),
+      h("section", { className: "card" }, figure("Severity mix", "worst verdict per case",
+        stackBars({ rows: [sev("candidate", c), ...(b ? [sev("live", b)] : [])], keys: ["ok", "major", "critical"], label: "Severity mix" })))));
+  }
+  if (res.rows && res.rows.length) {
+    const L = ["critical", "major", "minor", "none"], m = L.map(hu => L.map(ju => res.rows.filter(r => r.human === hu && r.judge === ju).length));
+    k.push(h("section", { className: "card" }, figure("Human vs judge", "labelled outputs; the diagonal is agreement",
+      heatmap({ rowsL: L, colsL: L, m, label: "Human vs judge agreement", rowTitle: "Human", colTitle: "Judge" }))));
+  }
+  if (res.checks) k.push(h("h3", {}, "Checks"), table(["Check", "Result", "Detail"], res.checks.map(c =>
+    h("tr", {}, rowHead(c.check), td(badge((c.passed ? "✓ pass" : "✕ fail"), c.passed ? "ok" : "bad")), td(c.detail == null ? "" : typeof c.detail === "string" ? c.detail : JSON.stringify(c.detail))))));
+  if (res.candidate) {
+    const b = res.baseline, strata = [...new Set([...Object.keys(res.candidate), ...Object.keys(b || {})])]
+      .filter(s => s !== "all").concat("all");  // blended total last
+    const sides = b ? [["candidate", res.candidate], ["baseline", b]] : [["candidate", res.candidate]];
+    k.push(h("h3", {}, "All figures" + (res.repeats ? ` (${res.repeats} repeats)` : "")),
+      table(["Stratum", "Version", ...KEYS], strata.flatMap(s => sides.map(([name, m], i) =>
+        h("tr", { className: s === "all" ? "total" : "" }, i ? td("") : rowHead(s === "all" ? "all (blended)" : s),
+          td(name), KEYS.map(x => td(fmt(m?.[s]?.[x]))))))));
+    for (const [name, m] of [["Candidate", res.candidate], ["Baseline", b]]) {
+      const cl = m.all?.classes;
+      if (cl && Object.keys(cl).length) k.push(h("h3", {}, name + " class metrics"), table(["Class", "Metrics"],
+        Object.entries(cl).map(([c, v]) => h("tr", {}, rowHead(c), td(typeof v === "object" ? Object.entries(v).map(([a, x]) => `${a}: ${fmt(x)}`).join(", ") : fmt(v))))));
+    }
+  }
+  for (const key of ["fixed", "broke"]) if (res[key]) k.push(h("h3", {}, key === "fixed" ? "Fixed" : "Broke"),
+    res[key].length ? h("ul", {}, res[key].map(x => h("li", {}, typeof x === "object" ? JSON.stringify(x) : String(x)))) : h("p", { className: "mut" }, "None."));
+  if (res.failures) k.push(h("h3", {}, "Failures"), res.failures.length ? res.failures.map(f =>
+    h("details", { className: "card" }, h("summary", {}, `Case ${f.case_id} (${f.stratum}), severity ${f.severity}`),
+      h("h4", {}, "Input"), pre(f.input), h("h4", {}, "Ground truth"), pre(f.ground_truth),
+      (f.runs || []).map((r, i) => h("div", {}, h("h4", {}, `Run ${i + 1}: severity ${r.severity ?? "n/a"}`), pre(r.text ?? ""), r.reason ? h("p", {}, "Reason: ", r.reason) : null)))) : h("p", { className: "mut" }, "None."));
+  if (res.rows) k.push(h("details", {}, h("summary", {}, "Validation rows (raw)"), pre(res.rows)));
+  if (res.agent) k.push(h("p", {}, `Validation of agent ${res.agent}: `, badge(res.passed ? "passed" : "failed", res.passed ? "ok" : "bad")));
+  return k.flat(Infinity);
+}
+
+// ---- cases ----
+async function casesView(root) {
+  const agent = txt("Agent"), list = h("div");
+  const load = guard(async () => {
+    const a = val(agent).value.trim(); if (!a) throw new Error("Enter an agent.");
+    const cs = await api("/cases" + qs({ agent: a }));
+    const groups = {};
+    for (const c of cs) (groups[c.stratum] ||= { n: 0, crit: 0 }), groups[c.stratum].n++, groups[c.stratum].crit += c.critical;
+    list.replaceChildren(cs.length ? h("div", {}, tiles(
+      tile("Test cases", String(cs.length), `for ${a}`, null, "#eddff7"),
+      tile("Critical", String(cs.filter(c => c.critical).length), "must never regress"),
+      can("curator") ? tile("Hidden", String(cs.filter(c => c.hidden).length), "not shown to developers")
+        : tile("Hidden", "–", "only curators can see hidden cases"),
+      tile("Groups", String(Object.keys(groups).length), "strata")),
+      h("section", { className: "card" }, figure("Cases per group", "groups are compared separately by the release gate",
+        hbars({ items: Object.entries(groups).sort((x, y) => y[1].n - x[1].n).map(([g, v]) => ({ label: g, value: v.n, tip: `${v.n} cases, ${v.crit} critical` })), label: "Cases per group" })))) : "",
+      table(["Id", "Stratum", "Critical", "Hidden", "Input", "Ground truth"], cs.map(c =>
+      h("tr", {}, rowHead(c.id), td(c.stratum), td(c.critical ? "yes" : "no"), td(c.hidden ? "yes" : "no"),
+        td(h("code", { title: "" }, short(c.input))), td(h("code", {}, short(c.ground_truth))))), "No visible cases."));
+  });
+  const f = { stratum: txt("Stratum"), input: area("input (JSON)", "{}"), gt: area("ground_truth (JSON)", "null"),
+    crit: check("Critical", h("input", { type: "checkbox" })), hid: check("Hidden", h("input", { type: "checkbox" })) };
+  const add = guard(async () => {
+    const body = { agent: val(agent).value.trim(), stratum: val(f.stratum).value.trim(), input: parseJ(f.input, "input"),
+      ground_truth: parseJ(f.gt, "ground_truth"), critical: val(f.crit).checked, hidden: val(f.hid).checked };
+    const r = await api("/cases", { method: "POST", body });
+    say(`Added case #${r.id}`, false); load();
+  });
+  root.append(h("h2", {}, "Test cases"), h("form", { className: "row", onsubmit: e => { e.preventDefault(); load(); } }, agent,
+    h("div", { className: "f" }, h("button", { className: "sec", type: "submit" }, "Load cases"))), list,
+    h("details", {}, h("summary", {}, "Add case (uses the agent above)"),
+      h("form", { onsubmit: e => { e.preventDefault(); add(); } }, f.stratum, h("div", { className: "row" }, f.input, f.gt),
+        f.crit, f.hid, h("button", { className: "act", type: "submit" }, "Add case"))));
+}
+
+// ---- labelling ----
+const SEV = [["critical", "could cause a wrong decision or action"], ["major", "key information missing or wrong"],
+  ["minor", "small omission or extra detail"], ["none", "wording only"]];
+async function labelView(root) {
+  const rid = num("Run id", "", 1), out = h("div");
+  if (!can("curator")) { root.append(h("h2", {}, "Labelling"), h("p", {}, "Labelling is for curators only.")); return; }
+  const load = guard(async () => {
+    const id = val(rid).value; if (!id) throw new Error("Enter a run id.");
+    const run = await api("/runs/" + id), outs = await api(`/runs/${id}/outputs`);
+    const ver = await api("/versions/" + run.version_id), cases = await api("/cases" + qs({ agent: ver.agent }));
+    const by = Object.fromEntries(cases.map(c => [c.id, c]));
+    const done = new Set((await api("/annotations" + qs({ agent: ver.agent }))).map(a => a.case_id + "\u0000" + a.output));
+    const items = Object.entries(outs).flatMap(([cid, texts]) => texts.map((t, i) => [cid, t, i]));
+    out.replaceChildren(h("p", { className: "mut" }, `${items.length} outputs for agent ${ver.agent}. Judge verdicts are deliberately not shown.`),
+      ...items.map(([cid, text, i]) => {
+        const c = by[cid], name = `sev-${cid}-${i}`, status = h("span", { "aria-live": "polite" }, done.has(cid + "\u0000" + text) ? badge("saved earlier", "ok") : "");
+        const fs = h("fieldset", {}, h("legend", {}, "Severity"), SEV.map(([s, d]) => {
+          const id = `${name}-${s}`;
+          return h("span", { style: "margin-right:1rem" }, h("input", { type: "radio", name, value: s, id }), " ", h("label", { htmlFor: id }, h("strong", {}, s), ` (${d})`));
+        }));
+        return h("section", { className: "card", "aria-label": `Case ${cid} output ${i + 1}` }, h("h3", {}, `Case ${cid}, output ${i + 1}`),
+          h("div", { className: "row" }, h("div", {}, h("h4", {}, "Input"), pre(c ? c.input : "(case not visible)")),
+            h("div", {}, h("h4", {}, "Ground truth"), pre(c ? c.ground_truth : "")), h("div", {}, h("h4", {}, "Output"), pre(text))),
+          fs, h("button", { className: "act", type: "button", onclick: guard(async () => {
+            const sel = fs.querySelector("input:checked"); if (!sel) throw new Error("Pick a severity first.");
+            await api("/annotations", { method: "POST", body: { case_id: +cid, output: text, severity: sel.value } });
+            status.replaceChildren(badge("saved: " + sel.value, "ok")); say(`Saved label for case ${cid}`, false);
+          }) }, "Save"), " ", status);
+      }));
+  });
+  root.append(h("h2", {}, "Labelling"), h("form", { className: "row", onsubmit: e => { e.preventDefault(); load(); } }, rid,
+    h("div", { className: "f" }, h("button", { className: "sec", type: "submit" }, "Load outputs"))), out);
+}
+
+// ---- judges ----
+async function judgesView(root, goto) {
+  const f = { judge: num("Judge version id", "", 1), agent: txt("Agent"), ver: num("Version id (output schema to use)", "", 1), rep: num("Repeats (1-10)", 3, 1, 10) };
+  const list = h("div");
+  const load = guard(async () => {
+    const id = val(f.judge).value; if (!id) throw new Error("Enter a judge version id.");
+    const rs = await api("/runs" + qs({ version_id: id, status: "validation" }));
+    list.replaceChildren(...(rs.length ? rs.map(r => h("section", { className: "card" }, h("h3", {}, `Validation run #${r.id}`), ...evalBody(r.results || {}))) : [empty("No validation runs yet for this judge.")]));
+  });
+  const ok = can("curator") || can("approver");
+  const go = guard(async () => {
+    await api(`/judges/${val(f.judge).value}/validate`, { method: "POST", body: { agent: val(f.agent).value.trim(), version_id: +val(f.ver).value, repeats: +val(f.rep).value } });
+    say("Validation started; use Refresh to see results when it finishes.", false);
+  });
+  root.append(h("h2", {}, "Judges"), h("form", { onsubmit: e => { e.preventDefault(); go(); } },
+    h("div", { className: "row" }, f.judge, f.agent, f.ver, f.rep),
+    h("button", { className: "act", type: "submit", disabled: !ok, title: ok ? "" : "Curators or approvers only" }, "Validate judge"), " ",
+    h("button", { className: "sec", type: "button", onclick: load }, "Refresh validation runs")), list);
+}
+
+// ---- shell ----
+let me = { user: "?", roles: [] };
+const TABS = [["overview", "Overview", overviewView], ["versions", "Versions", versionsView], ["runs", "Runs", runsView], ["cases", "Test cases", casesView],
+  ["label", "Labelling", labelView], ["judges", "Judges", judgesView]];
+function open(key, arg) {
+  clearTimeout(pollTimer);
+  const t = TABS.find(x => x[0] === key);
+  for (const b of $("tabs").children) { const on = b.dataset.key === key; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; }
+  const main = $("main"); main.replaceChildren(); main.setAttribute("role", "tabpanel");
+  $("hero").hidden = key !== "overview";
+  Promise.resolve(t[2](main, open, arg)).catch(e => say(e.message, true));
+}
+async function init() {
+  const tabs = $("tabs");
+  TABS.forEach(([k, label]) => tabs.append(h("button", { type: "button", role: "tab", "data-key": k, onclick: () => open(k) }, label)));
+  tabs.addEventListener("keydown", e => {
+    const bs = [...tabs.children], i = bs.indexOf(document.activeElement);
+    if (i < 0 || !["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+    const n = bs[(i + (e.key === "ArrowRight" ? 1 : bs.length - 1)) % bs.length]; n.focus(); n.click(); e.preventDefault();
+  });
+  try { me = await api("/me"); $("who").replaceChildren(avatar(me.user), h("span", {}, me.user),
+    ...(me.roles.length ? me.roles : ["no roles"]).map(r => badge(r))); }
+  catch (e) { say("Could not load user: " + e.message, true); }
+  $("art").append(heroArt());
+  open("overview");
+}
+init();
+</script>
+</body>
+</html>

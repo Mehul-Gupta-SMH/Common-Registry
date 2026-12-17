@@ -1,0 +1,21 @@
+[project]
+name = "common-registry"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = ["psycopg[binary]>=3.1", "jsonschema>=4", "fastapi>=0.110", "uvicorn>=0.29"]
+
+[project.optional-dependencies]
+test = ["pytest", "httpx"]
+
+[project.scripts]
+registry = "prompt_registry.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["prompt_registry"]
+
+[tool.setuptools.package-data]
+prompt_registry = ["schema.sql", "roles.sql", "ui/index.html"]

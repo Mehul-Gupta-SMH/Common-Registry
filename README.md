@@ -1,1 +1,83 @@
 # Common-Registry
+
+Store, version, evaluate and release agent prompts with their input/output contracts. A library, CLI, HTTP API
+and web UI over your own Postgres and model gateway. Design: [DESIGN.md](DESIGN.md).
+
+## Set up
+
+```bash
+pip install .
+export REGISTRY_URL="postgresql://admin@db/registry"
+registry init-db --roles          # roles.sql (needs an admin) then schema.sql
+```
+
+Then give each person their own login in one or more roles. Deployment history records the login, so never share one.
+
+| Role | Can |
+| --- | --- |
+| `developer` | push versions, add visible test cases, read runs (not raw outputs) |
+| `approver` | everything a developer can, plus enable/disable/promote in dev, uat and prod |
+| `curator` | add hidden test cases, read raw outputs, label outputs |
+| `eval_job` | run evaluations, record results, enable in dev on a pass |
+
+```sql
+create role alice login password '...' in role approver;
+create role ci login password '...' in role eval_job;
+```
+
+## Use
+
+**Agent apps** fetch the live prompt: `GET /api/prompts/{agent}?contract_major=1&env=prod`, or in Python
+`get_prompt(PostgresStore(url), "triage", 1, "prod")`, which falls back to the last good version if the database fails.
+
+**Server** (API + UI at `/`, OpenAPI docs at `/docs`):
+
+```bash
+export REGISTRY_DATABASE_URL="host=db dbname=registry"        # no user: each request logs in as the caller
+export EVAL_DATABASE_URL="postgresql://ci:...@db/registry"    # the eval_job login that runs evaluations
+export MODEL_GATEWAY_URL="https://gateway/v1" MODEL_GATEWAY_KEY="..."   # any OpenAI-compatible endpoint
+registry serve --host 0.0.0.0 --port 8000
+```
+
+Every request uses HTTP Basic with the caller's own database login, so Postgres enforces all permissions. Serve it
+behind TLS.
+
+**CLI** (`REGISTRY_URL` holds your own login): `push`, `get`, `evaluate [RUN_ID | --pending]` (for CI),
+`report`, `promote`, `deploy`, `add-cases`, `export`/`import` (blind labelling as JSONL), `validate-judge`, `serve`.
+
+## How a release works
+
+1. `push` saves the version and a pending eval run. The baseline is the version that is live now. The judge is the
+   prod version of agent `<agent>.judge`, or `judge` if that doesn't exist.
+2. `evaluate` runs the candidate and the baseline on every test case, 3 times each. Code checks the output schema
+   and single-token fields (numbers, dates, IDs, labels). The judge grades the rest without knowing which version
+   wrote the answer.
+3. The release gate from DESIGN.md decides. A pass enables the version in dev. If the judge has not passed
+   validation for this agent, a pass is only `advisory` and a person decides.
+4. An approver promotes it to uat, then prod, with a reason.
+
+## Where this differs from DESIGN.md
+
+- **`eval_run.outputs`**: raw outputs live in their own column, readable only by curators and the eval job, so
+  hidden-case outputs don't leak to developers.
+- **`annotation.output`**: stores the labelled output text, so validation can re-grade it.
+- **Hidden cases**: row-level security keeps them from developers.
+- **Hidden-set lift**: the hidden set gets the regression rules but not the lift rule. Otherwise a fix that
+  touches no hidden case could never ship.
+- **Judge validation**: grades with the full checker (code checks plus judge), since that is what decides
+  releases. It needs at least 100 labelled outputs.
+- **Cost**: measured in tokens. No per-model prices are applied.
+
+## Not built yet
+
+- **Store connectors**: SQLAlchemy, Snowflake, Databricks, and the `prompt_registry.stores` entry point. Only
+  Postgres exists.
+- **Contract compatibility checks**: contract versions are recorded but not compared.
+- **Traffic weighting**: the blended figures are not weighted by production traffic.
+- **Multi-agent end-to-end harness**: put end-to-end cases in their own stratum, and the existing per-group
+  rules apply to them.
+
+## Tests
+
+`TEST_DATABASE_URL="postgresql://postgres@localhost/postgres" pytest` (needs a superuser login; each test creates
+its own database).
