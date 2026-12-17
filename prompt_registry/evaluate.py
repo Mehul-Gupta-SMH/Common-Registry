@@ -13,6 +13,7 @@ from .store import Store
 
 SEVERITY = ["none", "minor", "major", "critical"]
 TOKEN = re.compile(r"^[\w\-:./+]+$")  # single-token strings (IDs, dates, codes, labels) are checked by code
+FENCE = re.compile(r"^\s*```(?:json)?|```\s*$")
 JUDGE_KEYS = {"matched": list, "missing": list, "extra": list, "contradicted": list, "severity": str, "reason": str}
 
 
@@ -35,7 +36,7 @@ def _code_field(v) -> bool:
 def judge_call(model: Model, judge: dict, case_input, truth, answer) -> dict:
     """The judge sees input, ground truth and answer only: never which version wrote it."""
     out = model.complete(judge, json.dumps({"input": case_input, "ground_truth": truth, "answer": answer}))
-    v = json.loads(out["text"])
+    v = json.loads(FENCE.sub("", out["text"]).strip())  # models often wrap JSON in ```json fences
     if not isinstance(v, dict) or any(not isinstance(v.get(k), t) for k, t in JUDGE_KEYS.items()) \
             or v["severity"] not in SEVERITY:
         raise ValueError(f"judge returned an invalid verdict: {out['text'][:200]}")
