@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Common Registry</title>
+<style>
+:root{
+  /* light theme from the style reference: one violet action colour, pastel surfaces, soft shadow */
+  --violet:#6161ff;--ink:#333;--slate:#535768;--mist:#d0d4e4;--pebble:#dddfeb;--cloud:#f5f6f8;--snow:#fff;
+  --mint:#bcfe90;--sky:#abf0ff;--lavender:#eddff7;--wash:#dbdbff;--peach:#ffe2c8;--rose:#ffd5d9;
+  --shadow:rgba(205,208,223,.4) 0 2px 48px 0;--lift:rgba(0,0,0,.15) 0 5px 45px 0;
+  --font:'Poppins','Manrope','DM Sans','Plus Jakarta Sans',ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;font:400 16px/1.5 var(--font);letter-spacing:-.01em;background:var(--cloud);color:var(--ink)}
+header{position:sticky;top:0;z-index:6;display:flex;gap:16px;align-items:center;justify-content:space-between;
+  padding:12px 24px;background:var(--snow);box-shadow:0 1px 0 var(--pebble)}
+h1{font-size:20px;font-weight:500;letter-spacing:-.22px;margin:0;display:flex;align-items:center;gap:10px}
+h1::before{content:"";width:14px;height:14px;border-radius:50%;background:var(--violet)}
+h2{font-size:24px;font-weight:500;letter-spacing:-.36px;line-height:1.3;margin:8px 0 16px}
+h3{font-size:18px;font-weight:500;margin:24px 0 8px}h4{font-size:16px;font-weight:500;margin:16px 0 8px}
+#who{font-size:14px;color:var(--slate)}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{border:1px solid transparent;border-radius:160px;background:transparent;color:var(--slate);
+  padding:8px 20px;font-weight:500;cursor:pointer}
+nav button:hover{background:var(--snow);border-color:var(--pebble)}
+nav button[aria-selected=true]{background:var(--violet);color:var(--snow)}
+main{max-width:1200px;margin:32px auto 64px;padding:24px;background:var(--snow);border-radius:24px;box-shadow:var(--shadow)}
+:focus-visible{outline:3px solid var(--violet);outline-offset:2px}
+button,input,select,textarea{font:inherit;color:inherit;letter-spacing:inherit}
+button.act{background:var(--violet);color:var(--snow);border:0;border-radius:160px;padding:10px 24px;font-weight:500;cursor:pointer;
+  transition:box-shadow .15s}
+button.act:hover:not(:disabled){box-shadow:var(--lift)}
+button.act:disabled,button.sec:disabled{opacity:.45;cursor:not-allowed}
+button.lnk{background:none;border:0;color:var(--violet);font-weight:500;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:0}
+details>summary{cursor:pointer;font-weight:500;color:var(--slate);margin:16px 0 8px}
+input[type=text],input[type=number],select,textarea{background:var(--snow);border:1px solid var(--pebble);border-radius:6px;
+  padding:9px 12px;width:100%}
+input:hover,select:hover,textarea:hover{border-color:var(--mist)}
+textarea{font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;min-height:6rem}
+label{font-size:14px;font-weight:500;color:var(--slate)}
+.f{display:flex;flex-direction:column;gap:4px;margin:8px 0}
+.f.chk{flex-direction:row;align-items:center;gap:8px}.f.chk input{width:auto;accent-color:var(--violet)}
+.row{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end}.row>.f{flex:1;min-width:10rem}
+.tw{overflow-x:auto;margin:8px 0;border:1px solid var(--mist);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:10px 12px;text-align:left;vertical-align:top;border-bottom:1px solid var(--pebble)}
+tbody tr:last-child>*{border-bottom:0}
+thead th{background:var(--cloud);color:var(--slate);font-size:13px;font-weight:500;white-space:nowrap}
+tbody th{font-weight:500}
+tr.total>*{background:var(--cloud);font-weight:500}
+tr.sel{outline:2px solid var(--violet)}
+.badge{display:inline-block;border-radius:6px;padding:2px 8px;margin-right:4px;font-size:13px;font-weight:500;background:var(--wash);color:var(--ink)}
+.badge.ok{background:var(--mint)}.badge.bad{background:var(--rose);color:#7a1a1a}.badge.warn{background:var(--peach);color:#6b3a00}
+.ok{color:#1f6b33}.bad{color:#a4262c}.warn{color:#7a4100}.mut{color:var(--slate)}
+pre{background:var(--cloud);border-radius:12px;padding:12px 16px;overflow:auto;max-height:22rem;white-space:pre-wrap;word-break:break-word;
+  margin:4px 0;font-size:13px}
+code{font-size:13px}
+.card{border:1px solid var(--mist);border-radius:24px;padding:24px;margin:16px 0;background:var(--snow);box-shadow:var(--shadow)}
+fieldset{border:1px solid var(--pebble);border-radius:12px;margin:8px 0;padding:8px 16px}
+#msg{position:sticky;top:64px;z-index:5;max-width:1200px;margin:0 auto;padding:0 24px;min-height:0;font-size:14px;font-weight:500}
+#msg:not(:empty){margin-top:16px;padding:10px 24px;border-radius:160px;background:var(--wash)}
+#msg.err:not(:empty){background:var(--rose);color:#7a1a1a}#msg.good:not(:empty){background:var(--mint);color:var(--ink)}
+header{display:grid;grid-template-columns:auto 1fr auto;gap:24px}
+header nav{margin:0;padding:0;justify-content:center}
+#who{display:flex;align-items:center;gap:8px}#who .badge{font-size:12px}
+.hero{max-width:1200px;margin:0 auto;padding:56px 24px 8px}
+.eyebrow{margin:0 0 8px;font-size:12px;font-weight:500;letter-spacing:.2em;text-transform:uppercase;color:var(--slate)}
+.display{font-size:48px;font-weight:300;line-height:1.15;letter-spacing:-.02em;margin:0 0 16px;max-width:26ch}
+.grad{background:linear-gradient(90deg,#c2359f,#c2359f 31%,#b86200 88%);  /* the reference stops (#fe81e4, #fda900) fall below 3:1 contrast */
+-webkit-background-clip:text;background-clip:text;color:transparent}
+.lede{margin:0 0 32px;color:var(--slate);font-size:18px;max-width:60ch}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
+.stat{border-radius:24px;padding:24px;display:flex;flex-direction:column;gap:4px}
+.stat strong{font-size:36px;font-weight:300;letter-spacing:-.54px;line-height:1.2}.stat span{font-size:14px;font-weight:500}
+button.sec{background:transparent;color:var(--ink);border:1px solid var(--slate);border-radius:160px;padding:9px 20px;font-weight:500;cursor:pointer;white-space:nowrap}
+button.sec:hover{background:var(--cloud)}
+.row>.f:has(>button){flex:0 0 auto;min-width:0}
+.av{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;border:2px solid var(--snow);font-size:11px;font-weight:700;color:var(--ink);flex:none}
+.who{display:inline-flex;align-items:center;gap:8px}
+.badge.env-dev{background:var(--sky)}.badge.env-uat{background:var(--lavender)}.badge.env-prod{background:var(--mint)}
+main>h2:first-child,main>*:first-child>h2:first-child{margin-top:0}
+@media(max-width:900px){header{grid-template-columns:1fr auto}header nav{grid-column:1/-1;grid-row:2;justify-content:flex-start}.display{font-size:36px}}
+@media(max-width:640px){main{border-radius:0;margin:16px 0 0}nav{padding:0 12px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Common Registry</h1>
+  <nav role="tablist" aria-label="Sections" id="tabs"></nav>
+  <div id="who" class="mut">loading user...</div>
+</header>
+<section class="hero" aria-labelledby="hero-h">
+  <p class="eyebrow">Prompt and contract registry</p>
+  <h2 id="hero-h" class="display">Ship prompts <span class="grad">without breaking</span> what already works.</h2>
+  <p class="lede">Version every prompt with its contract, test it against live, and release it env by env with a reason on record.</p>
+  <div class="stats" id="stats" aria-live="polite"></div>
+</section>
+<div id="msg" role="status" aria-live="polite"></div>
+<main id="main"></main>
+<script>
+"use strict";
+// ---- helpers ----
+const h = (tag, attrs, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k in e && k !== "list") e[k] = v; else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kids.flat(Infinity)) if (k != null && k !== false) e.append(k.nodeType ? k : String(k));
+  return e;
+};
+const $ = id => document.getElementById(id);
+const say = (t, bad) => { const m = $("msg"); m.textContent = t; m.className = bad ? "err" : "good"; };
+const fmtErr = d => {
+  if (typeof d === "string") return d;
+  if (Array.isArray(d)) return d.map(x => (x.loc ? x.loc.filter(p => p !== "body").join(".") + ": " : "") + (x.msg || JSON.stringify(x))).join("; ");
+  return JSON.stringify(d);
+};
+async function api(path, opt = {}) {
+  const o = { method: opt.method || "GET", headers: {} };
+  if (opt.body !== undefined) { o.headers["Content-Type"] = "application/json"; o.body = JSON.stringify(opt.body); }
+  const r = await fetch("/api" + path, o);
+  const txt = await r.text();
+  let data = null; try { data = txt ? JSON.parse(txt) : null; } catch { data = txt; }
+  if (!r.ok) throw new Error(fmtErr(data && data.detail !== undefined ? data.detail : data) || r.statusText);
+  return data;
+}
+const qs = o => { const p = new URLSearchParams(); for (const [k, v] of Object.entries(o)) if (v !== "" && v != null) p.set(k, v); const s = p.toString(); return s ? "?" + s : ""; };
+const guard = (fn) => async (...a) => { try { await fn(...a); } catch (e) { say(e.message, true); } };
+const json = v => JSON.stringify(v, null, 2);
+const pre = v => h("pre", {}, typeof v === "string" ? v : json(v));
+const short = (v, n = 60) => { const s = typeof v === "string" ? v : JSON.stringify(v); return s && s.length > n ? s.slice(0, n) + "..." : s; };
+const can = role => me.roles.includes(role);
+const canDeploy = () => can("approver");  // set_deployment: approvers anywhere; the eval job (not a person) in dev
+const date = s => s ? new Date(s).toLocaleString() : "";
+let uid = 0;
+const field = (label, input) => { const id = "f" + ++uid; input.id = id; return h("div", { className: "f" }, h("label", { htmlFor: id }, label), input); };
+const check = (label, input) => { const id = "f" + ++uid; input.id = id; return h("div", { className: "f chk" }, input, h("label", { htmlFor: id }, label)); };
+const txt = (label, v = "") => field(label, h("input", { type: "text", value: v }));
+const num = (label, v, min, max) => field(label, h("input", { type: "number", value: v, min, max }));
+const area = (label, v = "") => field(label, h("textarea", { value: v, spellcheck: false }));
+const val = f => f.querySelector("input,textarea,select");
+const parseJ = (f, label) => { try { return JSON.parse(val(f).value); } catch (e) { throw new Error(label + " is not valid JSON: " + e.message); } };
+const table = (heads, rows, empty = "Nothing to show.") => rows.length
+  ? h("div", { className: "tw" }, h("table", {}, h("thead", {}, h("tr", {}, heads.map(x => h("th", { scope: "col" }, x)))),
+      h("tbody", {}, rows)))
+  : h("p", { className: "mut" }, empty);
+const td = (...k) => h("td", {}, ...k);
+const rowHead = (k) => h("th", { scope: "row" }, k);
+const badge = (t, cls = "") => h("span", { className: "badge " + cls }, t);
+const statusCls = s => ({ passed: "ok", failed: "bad", error: "bad", pending: "warn", advisory: "warn" }[s] || "mut");
+const pick = (label, options, onchange) => field(label, h("select", { onchange }, options.map(o => h("option", { value: o }, o))));
+const ENVS = ["dev", "uat", "prod"];
+const TINTS = ["#eddff7", "#abf0ff", "#bcfe90", "#dbdbff", "#d1faff"];
+const avatar = name => h("span", { className: "av", "aria-hidden": "true",
+  style: `background:${TINTS[[...String(name)].reduce((a, c) => a + c.charCodeAt(0), 0) % TINTS.length]}` },
+  String(name || "?").slice(0, 2).toUpperCase());
+const person = name => h("span", { className: "who" }, avatar(name), name);
+async function stats() {  // hero cards; cheap enough to refresh on every tab change
+  try {
+    const [vs, pending] = await Promise.all([api("/versions"), api("/runs" + qs({ status: "pending" }))]);
+    const card = (n, label, tint) => h("div", { className: "stat", style: `background:${tint}` }, h("strong", {}, String(n)), h("span", {}, label));
+    $("stats").replaceChildren(card(vs.length, "versions", "#eddff7"),
+      card(vs.filter(v => v.deployments?.prod?.enabled).length, "live in prod", "#bcfe90"),
+      card(pending.length, "runs waiting for evaluation", "#abf0ff"));
+  } catch { $("stats").replaceChildren(); }
+}
+
+// ---- versions ----
+async function versionsView(root, goto) {
+  const agent = txt("Filter by agent"), list = h("div"), detail = h("div", { tabIndex: -1 }), push = h("div");
+  const load = guard(async () => {
+    const vs = await api("/versions" + qs({ agent: val(agent).value.trim() }));
+    list.replaceChildren(table(["Id", "Agent", "Contract", "Model", "Author", "Created", "Live in"], vs.map(v =>
+      h("tr", {}, rowHead(h("button", { className: "lnk", onclick: () => show(v.id) }, "#" + v.id)),
+        td(h("strong", {}, v.agent)), td(`${v.contract_major}.${v.contract_minor}`), td(v.model), td(person(v.author)), td(date(v.created_at)),
+        td(ENVS.filter(e => v.deployments?.[e]?.enabled).map(e => badge(e, "env-" + e))))), "No versions."));
+  });
+  const show = guard(async id => {
+    const v = await api("/versions/" + id);
+    const why = txt("Why (required)"), env = pick("Environment", ENVS);
+    const call = (path, body, done) => guard(async () => {
+      if (!val(why).value.trim()) throw new Error("Please give a reason.");
+      await api(`/versions/${id}/${path}`, { method: "POST", body });
+      say(done, false); await show(id); await load();
+    });
+    const sel = () => val(env).value;
+    const bP = h("button", { className: "act", type: "button", onclick: () => call("promote", { env: sel(), why: val(why).value.trim() }, `Promoted #${id} to ${sel()}`)() }, "Promote to env");
+    const bE = h("button", { className: "sec", type: "button", onclick: () => call("deployments", { env: sel(), enabled: true, why: val(why).value.trim() }, "Enabled")() }, "Enable in env");
+    const bD = h("button", { className: "sec", type: "button", onclick: () => call("deployments", { env: sel(), enabled: false, why: val(why).value.trim() }, "Disabled")() }, "Disable in env");
+    const gate = () => { const ok = canDeploy(sel()); for (const b of [bP, bE, bD]) { b.disabled = !ok; b.title = ok ? "" : "Your roles cannot deploy to " + sel(); } };
+    val(env).addEventListener("change", gate); gate();
+    detail.replaceChildren(h("section", { className: "card", "aria-label": "Version " + id },
+      h("h2", {}, `Version #${v.id}: ${v.agent} ${v.contract_major}.${v.contract_minor}`),
+      h("p", {}, `Model ${v.model}, by ${v.author}, ${date(v.created_at)}`),
+      h("h3", {}, "Prompt"), pre(v.prompt),
+      ["input_schema", "output_schema", "params", "tools", "retrieval"].map(k => [h("h3", {}, k), pre(v[k])]),
+      h("h3", {}, "Deployments"),
+      Object.keys(v.deployments || {}).length ? Object.entries(v.deployments).map(([e, d]) => [
+        h("h4", {}, e + (d.enabled ? " (enabled)" : " (disabled)")),
+        table(["When", "Enabled", "By", "Why"], (d.history || []).slice().reverse().map(x =>
+          h("tr", {}, td(date(x.at)), td(String(x.enabled)), td(x.by), td(x.why))))]) : h("p", { className: "mut" }, "Never deployed."),
+      h("h3", {}, "Change deployment"), h("div", { className: "row" }, env, why),
+      h("div", { className: "row" }, bP, bE, bD)));
+    detail.focus();
+  });
+  const f = {
+    agent: txt("Agent"), major: num("Contract major", 1, 0), minor: num("Contract minor", 0, 0), model: txt("Model"),
+    prompt: area("Prompt"), in: area("input_schema (JSON)", "{}"), out: area("output_schema (JSON)", "{}"),
+    params: area("params (JSON)", "{}"), tools: area("tools (JSON array)", "[]"), ret: area("retrieval (JSON)", "{}"),
+  };
+  const res = h("p", { "aria-live": "polite" });
+  const submit = guard(async () => {
+    const body = {
+      agent: val(f.agent).value.trim(), contract_major: +val(f.major).value, contract_minor: +val(f.minor).value,
+      model: val(f.model).value.trim(), prompt: val(f.prompt).value,
+      input_schema: parseJ(f.in, "input_schema"), output_schema: parseJ(f.out, "output_schema"),
+      params: parseJ(f.params, "params"), tools: parseJ(f.tools, "tools"), retrieval: parseJ(f.ret, "retrieval"),
+    };
+    const r = await api("/versions", { method: "POST", body });
+    res.replaceChildren(`Created version #${r.version_id}, run `, h("button", { className: "lnk", onclick: () => goto("runs", r.run_id) }, "#" + r.run_id));
+    say("Version pushed", false); load();
+  });
+  push.append(h("details", {}, h("summary", {}, "Push new version"),
+    h("form", { onsubmit: e => { e.preventDefault(); submit(); } },
+      h("div", { className: "row" }, f.agent, f.major, f.minor, f.model), f.prompt,
+      h("div", { className: "row" }, f.in, f.out), h("div", { className: "row" }, f.params, f.tools, f.ret),
+      h("button", { className: "act", type: "submit" }, "Push version"), res)));
+  agent.addEventListener("change", load);
+  root.append(h("h2", {}, "Versions"), h("form", { onsubmit: e => { e.preventDefault(); load(); }, className: "row" }, agent,
+    h("div", { className: "f" }, h("button", { className: "sec", type: "submit" }, "Filter"))), list, detail, push);
+  load();
+}
+
+// ---- runs ----
+let pollTimer = null;
+function fmt(x) { return typeof x === "number" ? (Number.isInteger(x) ? x : x.toFixed(3)) : x ?? ""; }
+const KEYS = ["cases", "passing", "critical", "major", "schema_invalid", "precision", "recall", "tokens", "latency_ms"];
+async function runsView(root, goto, openId) {
+  const vid = txt("Version id"), st = txt("Status"), list = h("div"), detail = h("div", { tabIndex: -1 });
+  const load = guard(async () => {
+    const rs = await api("/runs" + qs({ version_id: val(vid).value.trim(), status: val(st).value.trim() }));
+    list.replaceChildren(table(["Id", "Version", "Baseline", "Judge", "Status"], rs.map(r =>
+      h("tr", {}, rowHead(h("button", { className: "lnk", onclick: () => show(r.id) }, "#" + r.id)),
+        td(r.version_id), td(r.baseline_id ?? ""), td(r.judge_id ?? ""), td(badge(r.status, statusCls(r.status))))), "No runs."));
+  });
+  const show = guard(async id => {
+    clearTimeout(pollTimer);
+    const r = await api("/runs/" + id), res = r.results || {};
+    const kids = [h("h2", {}, `Run #${r.id}`), h("p", {}, `Version #${r.version_id}, baseline ${r.baseline_id ?? "none"}, judge ${r.judge_id ?? "none"}, `, badge(r.status, statusCls(r.status)))];
+    if (r.status === "pending") {
+      const rep = num("Repeats (1-10)", 3, 1, 10);
+      kids.push(h("div", { className: "row" }, rep, h("div", { className: "f" }, h("button", { className: "act", type: "button", onclick: guard(async () => {
+        await api(`/runs/${id}/evaluate`, { method: "POST", body: { repeats: +val(rep).value } });
+        say("Evaluation started", false); poll(id, "pending");
+      }) }, "Start evaluation"))));
+    }
+    if (res.error) kids.push(h("h3", {}, "Error"), pre(String(res.error)));
+    kids.push(...evalBody(res));
+    detail.replaceChildren(...kids); detail.focus();
+  });
+  const poll = (id, was) => { pollTimer = setTimeout(guard(async () => {
+    const r = await api("/runs/" + id);
+    if (r.status !== was) { say(`Run #${id} is now ${r.status}`, false); await show(id); load(); } else poll(id, was);
+  }), 3000); };
+  root.append(h("h2", {}, "Runs"), h("form", { onsubmit: e => { e.preventDefault(); load(); }, className: "row" }, vid, st,
+    h("div", { className: "f" }, h("button", { className: "sec", type: "submit" }, "Filter"))), list, detail);
+  load(); if (openId) show(openId);
+}
+function evalBody(res) {
+  const k = [];
+  if (res.checks) k.push(h("h3", {}, "Checks"), table(["Check", "Result", "Detail"], res.checks.map(c =>
+    h("tr", {}, rowHead(c.check), td(badge(c.passed ? "pass" : "fail", c.passed ? "ok" : "bad")), td(c.detail == null ? "" : typeof c.detail === "string" ? c.detail : JSON.stringify(c.detail))))));
+  if (res.candidate) {
+    const b = res.baseline, strata = [...new Set([...Object.keys(res.candidate), ...Object.keys(b || {})])]
+      .filter(s => s !== "all").concat("all");  // blended total last
+    const sides = b ? [["candidate", res.candidate], ["baseline", b]] : [["candidate", res.candidate]];
+    k.push(h("h3", {}, "Candidate vs baseline" + (res.repeats ? ` (${res.repeats} repeats)` : "")),
+      table(["Stratum", "Version", ...KEYS], strata.flatMap(s => sides.map(([name, m], i) =>
+        h("tr", { className: s === "all" ? "total" : "" }, i ? td("") : rowHead(s === "all" ? "all (blended)" : s),
+          td(name), KEYS.map(x => td(fmt(m?.[s]?.[x]))))))));
+    for (const [name, m] of [["Candidate", res.candidate], ["Baseline", b]]) {
+      const cl = m.all?.classes;
+      if (cl && Object.keys(cl).length) k.push(h("h3", {}, name + " class metrics"), table(["Class", "Metrics"],
+        Object.entries(cl).map(([c, v]) => h("tr", {}, rowHead(c), td(typeof v === "object" ? Object.entries(v).map(([a, x]) => `${a}: ${fmt(x)}`).join(", ") : fmt(v))))));
+    }
+  }
+  for (const key of ["fixed", "broke"]) if (res[key]) k.push(h("h3", {}, key === "fixed" ? "Fixed" : "Broke"),
+    res[key].length ? h("ul", {}, res[key].map(x => h("li", {}, typeof x === "object" ? JSON.stringify(x) : String(x)))) : h("p", { className: "mut" }, "None."));
+  if (res.failures) k.push(h("h3", {}, "Failures"), res.failures.length ? res.failures.map(f =>
+    h("details", { className: "card" }, h("summary", {}, `Case ${f.case_id} (${f.stratum}), severity ${f.severity}`),
+      h("h4", {}, "Input"), pre(f.input), h("h4", {}, "Ground truth"), pre(f.ground_truth),
+      (f.runs || []).map((r, i) => h("div", {}, h("h4", {}, `Run ${i + 1}: severity ${r.severity ?? "n/a"}`), pre(r.text ?? ""), r.reason ? h("p", {}, "Reason: ", r.reason) : null)))) : h("p", { className: "mut" }, "None."));
+  if (res.rows) k.push(h("h3", {}, "Validation rows"), pre(res.rows));
+  if (res.agent) k.push(h("p", {}, `Validation of agent ${res.agent}: `, badge(res.passed ? "passed" : "failed", res.passed ? "ok" : "bad")));
+  return k.flat(Infinity);
+}
+
+// ---- cases ----
+async function casesView(root) {
+  const agent = txt("Agent"), list = h("div");
+  const load = guard(async () => {
+    const a = val(agent).value.trim(); if (!a) throw new Error("Enter an agent.");
+    const cs = await api("/cases" + qs({ agent: a }));
+    list.replaceChildren(table(["Id", "Stratum", "Critical", "Hidden", "Input", "Ground truth"], cs.map(c =>
+      h("tr", {}, rowHead(c.id), td(c.stratum), td(c.critical ? "yes" : "no"), td(c.hidden ? "yes" : "no"),
+        td(h("code", { title: "" }, short(c.input))), td(h("code", {}, short(c.ground_truth))))), "No visible cases."));
+  });
+  const f = { stratum: txt("Stratum"), input: area("input (JSON)", "{}"), gt: area("ground_truth (JSON)", "null"),
+    crit: check("Critical", h("input", { type: "checkbox" })), hid: check("Hidden", h("input", { type: "checkbox" })) };
+  const add = guard(async () => {
+    const body = { agent: val(agent).value.trim(), stratum: val(f.stratum).value.trim(), input: parseJ(f.input, "input"),
+      ground_truth: parseJ(f.gt, "ground_truth"), critical: val(f.crit).checked, hidden: val(f.hid).checked };
+    const r = await api("/cases", { method: "POST", body });
+    say(`Added case #${r.id}`, false); load();
+  });
+  root.append(h("h2", {}, "Test cases"), h("form", { className: "row", onsubmit: e => { e.preventDefault(); load(); } }, agent,
+    h("div", { className: "f" }, h("button", { className: "sec", type: "submit" }, "Load cases"))), list,
+    h("details", {}, h("summary", {}, "Add case (uses the agent above)"),
+      h("form", { onsubmit: e => { e.preventDefault(); add(); } }, f.stratum, h("div", { className: "row" }, f.input, f.gt),
+        f.crit, f.hid, h("button", { className: "act", type: "submit" }, "Add case"))));
+}
+
+// ---- labelling ----
+const SEV = [["critical", "could cause a wrong decision or action"], ["major", "key information missing or wrong"],
+  ["minor", "small omission or extra detail"], ["none", "wording only"]];
+async function labelView(root) {
+  const rid = num("Run id", "", 1), out = h("div");
+  if (!can("curator")) { root.append(h("h2", {}, "Labelling"), h("p", {}, "Labelling is for curators only.")); return; }
+  const load = guard(async () => {
+    const id = val(rid).value; if (!id) throw new Error("Enter a run id.");
+    const run = await api("/runs/" + id), outs = await api(`/runs/${id}/outputs`);
+    const ver = await api("/versions/" + run.version_id), cases = await api("/cases" + qs({ agent: ver.agent }));
+    const by = Object.fromEntries(cases.map(c => [c.id, c]));
+    const done = new Set((await api("/annotations" + qs({ agent: ver.agent }))).map(a => a.case_id + "\u0000" + a.output));
+    const items = Object.entries(outs).flatMap(([cid, texts]) => texts.map((t, i) => [cid, t, i]));
+    out.replaceChildren(h("p", { className: "mut" }, `${items.length} outputs for agent ${ver.agent}. Judge verdicts are deliberately not shown.`),
+      ...items.map(([cid, text, i]) => {
+        const c = by[cid], name = `sev-${cid}-${i}`, status = h("span", { "aria-live": "polite" }, done.has(cid + "\u0000" + text) ? badge("saved earlier", "ok") : "");
+        const fs = h("fieldset", {}, h("legend", {}, "Severity"), SEV.map(([s, d]) => {
+          const id = `${name}-${s}`;
+          return h("span", { style: "margin-right:1rem" }, h("input", { type: "radio", name, value: s, id }), " ", h("label", { htmlFor: id }, h("strong", {}, s), ` (${d})`));
+        }));
+        return h("section", { className: "card", "aria-label": `Case ${cid} output ${i + 1}` }, h("h3", {}, `Case ${cid}, output ${i + 1}`),
+          h("div", { className: "row" }, h("div", {}, h("h4", {}, "Input"), pre(c ? c.input : "(case not visible)")),
+            h("div", {}, h("h4", {}, "Ground truth"), pre(c ? c.ground_truth : "")), h("div", {}, h("h4", {}, "Output"), pre(text))),
+          fs, h("button", { className: "act", type: "button", onclick: guard(async () => {
+            const sel = fs.querySelector("input:checked"); if (!sel) throw new Error("Pick a severity first.");
+            await api("/annotations", { method: "POST", body: { case_id: +cid, output: text, severity: sel.value } });
+            status.replaceChildren(badge("saved: " + sel.value, "ok")); say(`Saved label for case ${cid}`, false);
+          }) }, "Save"), " ", status);
+      }));
+  });
+  root.append(h("h2", {}, "Labelling"), h("form", { className: "row", onsubmit: e => { e.preventDefault(); load(); } }, rid,
+    h("div", { className: "f" }, h("button", { className: "sec", type: "submit" }, "Load outputs"))), out);
+}
+
+// ---- judges ----
+async function judgesView(root, goto) {
+  const f = { judge: num("Judge version id", "", 1), agent: txt("Agent"), ver: num("Version id (output schema to use)", "", 1), rep: num("Repeats (1-10)", 3, 1, 10) };
+  const list = h("div");
+  const load = guard(async () => {
+    const id = val(f.judge).value; if (!id) throw new Error("Enter a judge version id.");
+    const rs = await api("/runs" + qs({ version_id: id, status: "validation" }));
+    list.replaceChildren(rs.length ? rs.map(r => h("section", { className: "card" }, h("h3", {}, `Validation run #${r.id}`), ...evalBody(r.results || {}))) : h("p", { className: "mut" }, "No validation runs yet."));
+  });
+  const ok = can("curator") || can("approver");
+  const go = guard(async () => {
+    await api(`/judges/${val(f.judge).value}/validate`, { method: "POST", body: { agent: val(f.agent).value.trim(), version_id: +val(f.ver).value, repeats: +val(f.rep).value } });
+    say("Validation started; use Refresh to see results when it finishes.", false);
+  });
+  root.append(h("h2", {}, "Judges"), h("form", { onsubmit: e => { e.preventDefault(); go(); } },
+    h("div", { className: "row" }, f.judge, f.agent, f.ver, f.rep),
+    h("button", { className: "act", type: "submit", disabled: !ok, title: ok ? "" : "Curators or approvers only" }, "Validate judge"), " ",
+    h("button", { className: "sec", type: "button", onclick: load }, "Refresh validation runs")), list);
+}
+
+// ---- shell ----
+let me = { user: "?", roles: [] };
+const TABS = [["versions", "Versions", versionsView], ["runs", "Runs", runsView], ["cases", "Test cases", casesView],
+  ["label", "Labelling", labelView], ["judges", "Judges", judgesView]];
+function open(key, arg) {
+  clearTimeout(pollTimer);
+  const t = TABS.find(x => x[0] === key);
+  for (const b of $("tabs").children) { const on = b.dataset.key === key; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; }
+  const main = $("main"); main.replaceChildren(); main.setAttribute("role", "tabpanel");
+  t[2](main, open, arg);
+  stats();
+}
+async function init() {
+  const tabs = $("tabs");
+  TABS.forEach(([k, label]) => tabs.append(h("button", { type: "button", role: "tab", "data-key": k, onclick: () => open(k) }, label)));
+  tabs.addEventListener("keydown", e => {
+    const bs = [...tabs.children], i = bs.indexOf(document.activeElement);
+    if (i < 0 || !["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+    const n = bs[(i + (e.key === "ArrowRight" ? 1 : bs.length - 1)) % bs.length]; n.focus(); n.click(); e.preventDefault();
+  });
+  try { me = await api("/me"); $("who").replaceChildren(avatar(me.user), h("span", {}, me.user),
+    ...(me.roles.length ? me.roles : ["no roles"]).map(r => badge(r))); }
+  catch (e) { say("Could not load user: " + e.message, true); }
+  open("versions");
+}
+init();
+</script>
+</body>
+</html>
