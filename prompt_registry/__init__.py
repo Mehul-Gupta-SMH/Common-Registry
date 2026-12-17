@@ -1,3 +1,4 @@
+from .contract import models as contract_models
 from .store import PostgresStore, Store
 
 _last_good: dict[tuple, dict] = {}
@@ -19,4 +20,4 @@ def get_prompt(store: Store, agent: str, contract_major: int, env: str = "prod")
     return version
 
 
-__all__ = ["PostgresStore", "Store", "get_prompt"]
+__all__ = ["PostgresStore", "Store", "contract_models", "get_prompt"]

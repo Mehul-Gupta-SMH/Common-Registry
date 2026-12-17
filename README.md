@@ -30,15 +30,38 @@ create role ci login password '...' in role eval_job;
 **Agent apps** fetch the live prompt: `GET /api/prompts/{agent}?contract_major=1&env=prod`, or in Python
 `get_prompt(PostgresStore(url), "triage", 1, "prod")`, which falls back to the last good version if the database fails.
 
+**Contracts** are Pydantic models, stored as plain JSON Schema so any language can read them:
+
+```python
+class Ticket(BaseModel):
+    label: Literal["bug", "billing", "other"]
+    note: str | None = None
+
+store.push(dict(agent="triage", contract_major=1, contract_minor=0, prompt="...", model="anthropic/claude-opus-5-5",
+                params={}, input_schema=TicketIn, output_schema=Ticket, author="dan"))
+
+Input, Output = contract_models(get_prompt(store, "triage", 1))   # strict Pydantic models, rebuilt from the JSON
+answer = Output.model_validate_json(reply)
+```
+
+Nested models and enums are inlined, so each stored schema is self-contained. A JSON Schema pushed through the API
+or CLI must load back as a Pydantic model (object root, no `oneOf`/`allOf`/`not`, no recursion) or the push is refused.
+
 **Server** (API + UI at `/`, OpenAPI docs at `/docs`):
 
 ```bash
 export REGISTRY_DATABASE_URL="host=db dbname=registry"        # no user: each request logs in as the caller
 export EVAL_DATABASE_URL="postgresql://ci:...@db/registry"    # the eval_job login that runs evaluations
-export MODEL_GATEWAY_URL="https://gateway/v1" MODEL_GATEWAY_KEY="..."   # any OpenAI-compatible endpoint
-# 429s, 5xx and dropped connections are retried with backoff (Retry-After honoured); 4xx errors fail the run with the gateway's reason.
+export ANTHROPIC_API_KEY="..." OPENAI_API_KEY="..."        # keys for whichever providers your versions use
+# optional: send every call through one gateway or LiteLLM proxy instead
+# export MODEL_GATEWAY_URL="https://gateway/v1" MODEL_GATEWAY_KEY="..."
 registry serve --host 0.0.0.0 --port 8000
 ```
+
+**Models.** Every model call (prompt versions and judges) goes through [LiteLLM](https://docs.litellm.ai), so a
+version's `model` is any LiteLLM model name: `anthropic/claude-opus-5-5`, `gpt-4o`, `gemini/gemini-2.5-pro`,
+`openai/<name>` for an OpenAI-compatible server. `params` are passed through as-is. Rate limits, 5xx errors and
+dropped connections are retried with backoff (Retry-After honoured); other errors fail the run with the provider's reason.
 
 Every request uses HTTP Basic with the caller's own database login, so Postgres enforces all permissions. Serve it
 behind TLS.
@@ -48,7 +71,7 @@ behind TLS.
 
 ## How a release works
 
-1. `push` saves the version and a pending eval run. The baseline is the version that is live now. The judge is the
+1. `push` checks the contract, then saves the version and a pending eval run. The baseline is the version that is live now. The judge is the
    prod version of agent `<agent>.judge`, or `judge` if that doesn't exist.
 2. `evaluate` runs the candidate and the baseline on every test case, 3 times each. Code checks the output schema
    and single-token fields (numbers, dates, IDs, labels). The judge grades the rest without knowing which version
@@ -56,6 +79,19 @@ behind TLS.
 3. The release gate from DESIGN.md decides. A pass enables the version in dev. If the judge has not passed
    validation for this agent, a pass is only `advisory` and a person decides.
 4. An approver promotes it to uat, then prod, with a reason.
+
+**Contract versions.** Apps fetch by contract major, so every minor of a major must work for apps written against
+an earlier one. Each push is compared with the latest version of the same agent and major:
+
+| Push | Allowed when |
+|------|--------------|
+| Same minor | Schemas are unchanged: only the prompt, model or params differ |
+| Higher minor | Input accepts everything it did; output allows nothing it didn't (new optional fields are fine, a new enum value or a dropped required field is not) |
+| Lower minor | Never |
+| New major | Always: anything may change |
+
+A refused push lists each breaking change. Keywords the check can't reason about (`anyOf`, `$ref`, ...) must
+stay unchanged within a major.
 
 ## Where this differs from DESIGN.md
 
@@ -68,12 +104,12 @@ behind TLS.
 - **Judge validation**: grades with the full checker (code checks plus judge), since that is what decides
   releases. It needs at least 100 labelled outputs.
 - **Cost**: measured in tokens. No per-model prices are applied.
+- **Contract compatibility**: DESIGN.md left it to developers; the registry now checks it on every push.
 
 ## Not built yet
 
 - **Store connectors**: SQLAlchemy, Snowflake, Databricks, and the `prompt_registry.stores` entry point. Only
   Postgres exists.
-- **Contract compatibility checks**: contract versions are recorded but not compared.
 - **Traffic weighting**: the blended figures are not weighted by production traffic.
 - **Multi-agent end-to-end harness**: put end-to-end cases in their own stratum, and the existing per-group
   rules apply to them.
