@@ -36,6 +36,7 @@ create role ci login password '...' in role eval_job;
 export REGISTRY_DATABASE_URL="host=db dbname=registry"        # no user: each request logs in as the caller
 export EVAL_DATABASE_URL="postgresql://ci:...@db/registry"    # the eval_job login that runs evaluations
 export MODEL_GATEWAY_URL="https://gateway/v1" MODEL_GATEWAY_KEY="..."   # any OpenAI-compatible endpoint
+# 429s, 5xx and dropped connections are retried with backoff (Retry-After honoured); 4xx errors fail the run with the gateway's reason.
 registry serve --host 0.0.0.0 --port 8000
 ```
 
