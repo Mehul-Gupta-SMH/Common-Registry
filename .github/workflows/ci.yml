@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.10", "3.13"]  # oldest supported and newest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          # the tests log in as per-role users without passwords; fine for a throwaway CI database
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      # actions/checkout initialises a SHA-1 repository and cannot fetch this repository's SHA-256 commits
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}"
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" \
+            fetch -q --depth=1 origin "${{ github.sha }}"
+          git checkout -q --detach FETCH_HEAD
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install ".[test]"
+      - name: Tests
+        env:
+          TEST_DATABASE_URL: postgresql://postgres@localhost:5432/postgres
+        run: pytest -q -rs
+      - name: UI script parses
+        run: |
+          python -c "import re; s = open('prompt_registry/ui/index.html').read(); open('ui.js', 'w').write(re.search(r'<script>(.*)</script>', s, re.S).group(1))"
+          node --check ui.js
