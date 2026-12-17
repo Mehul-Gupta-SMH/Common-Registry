@@ -4,15 +4,15 @@ import pytest
 from conftest import VERSION
 from gateway_emulator import Gateway
 from prompt_registry.evaluate import evaluate
-from prompt_registry.model import OpenAICompatible
+from prompt_registry.model import LiteLLM
 from test_evaluate import good, setup  # noqa: F401  (setup is a fixture)
 
 
 def test_eval_over_http_sends_the_version_as_written(setup):
     dan, _, ci, _, _, _ = setup
-    vid, rid = dan.push(VERSION | {"prompt": "good"})
+    vid, rid = dan.push(VERSION | {"prompt": "good", "model": "openai/m"})
     with Gateway({"good": good}) as gw:
-        r = evaluate(ci, OpenAICompatible(gw.url, "test-key"), rid, repeats=1)
+        r = evaluate(ci, LiteLLM(gw.url, "test-key"), rid, repeats=1)
     assert r["status"] == "passed", r["checks"]
     sent = gw.requests[0]
     assert sent["auth"] == "Bearer test-key" and sent["path"] == "/v1/chat/completions"
@@ -23,9 +23,9 @@ def test_eval_over_http_sends_the_version_as_written(setup):
 
 def test_rate_limits_and_outages_are_retried(setup):
     dan, _, ci, _, _, _ = setup
-    _, rid = dan.push(VERSION | {"prompt": "good"})
+    _, rid = dan.push(VERSION | {"prompt": "good", "model": "openai/m"})
     with Gateway({"good": good}, faults=[429, 503, 429]) as gw:
-        r = evaluate(ci, OpenAICompatible(gw.url, "test-key"), rid, repeats=1)
+        r = evaluate(ci, LiteLLM(gw.url, "test-key"), rid, repeats=1)
     assert r["status"] == "passed"
     assert len(gw.requests) == 5 + 3  # 5 cases, 3 retried
 
@@ -34,21 +34,21 @@ def test_judge_answer_in_code_fences_is_read(setup):
     dan, cora, ci, alice, _, _ = setup
     cora.add_case(dict(agent="triage", stratum="s3", input={"want": "bug", "note": "cannot log in"},
                        ground_truth={"label": "bug", "note": "cannot log in"}))
-    judge, _ = dan.push(dict(VERSION, agent="triage.judge", prompt="JUDGE"))
+    judge, _ = dan.push(dict(VERSION, agent="triage.judge", prompt="JUDGE", model="openai/m"))
     alice.set_deployment(judge, "prod", True, "judge")
-    _, rid = dan.push(VERSION | {"prompt": "good"})
+    _, rid = dan.push(VERSION | {"prompt": "good", "model": "openai/m"})
     with Gateway({"good": good}, fence_judge=True) as gw:
-        r = evaluate(ci, OpenAICompatible(gw.url, "test-key"), rid, repeats=1)
+        r = evaluate(ci, LiteLLM(gw.url, "test-key"), rid, repeats=1)
     assert r["status"] == "advisory", r  # judged fine; advisory only because the judge isn't validated
     assert any(q["body"]["messages"][0]["content"] == "JUDGE" for q in gw.requests)
 
 
-@pytest.mark.parametrize("key, model, says", [("wrong", "m", "gateway 401: invalid api key"),
-                                              ("test-key", "nope", "gateway 404: model nope not found")])
+@pytest.mark.parametrize("key, model, says", [("wrong", "m", "AuthenticationError: OpenAIException - invalid api key"),
+                                              ("test-key", "nope", "NotFoundError: OpenAIException - model nope not found")])
 def test_client_errors_fail_fast_with_the_gateways_reason(setup, key, model, says):
     dan, _, ci, _, _, _ = setup
-    _, rid = dan.push(VERSION | {"prompt": "good", "model": model})
+    _, rid = dan.push(VERSION | {"prompt": "good", "model": "openai/" + model})
     with Gateway({"good": good}) as gw, pytest.raises(Exception):
-        evaluate(ci, OpenAICompatible(gw.url, key), rid, repeats=1)
+        evaluate(ci, LiteLLM(gw.url, key), rid, repeats=1)
     assert says in ci.get_run(rid)["results"]["error"]
     assert len(gw.requests) <= 8  # no retries on 4xx: at most one request per worker

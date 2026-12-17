@@ -1,7 +1,13 @@
+import enum
+import json
+from typing import Literal
+
 import pytest
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from conftest import VERSION
-from prompt_registry.contract import narrower
+from prompt_registry import contract_models
+from prompt_registry.contract import narrower, to_schema
 from test_api import auth, client  # noqa: F401  (client is a fixture)
 
 OUT = VERSION["output_schema"]  # label: enum bug/billing/other (required), note: string
@@ -55,9 +61,76 @@ def test_same_minor_is_prompt_only_and_minors_only_go_up(as_):
 
 
 def test_unknown_keywords_must_stay_the_same():
-    a = {"anyOf": [{"type": "string"}, {"type": "null"}]}
+    a = {"oneOf": [{"type": "string"}, {"type": "null"}]}
     assert narrower(a, a) == []
-    assert "anyOf" in narrower({"anyOf": [{"type": "string"}]}, a)[0]
+    assert "oneOf" in narrower({"oneOf": [{"type": "string"}]}, a)[0]
+
+
+class Label(str, enum.Enum):
+    bug = "bug"
+    billing = "billing"
+
+
+class Item(BaseModel):
+    sku: str
+    qty: int = Field(ge=1)
+
+
+class Ticket(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    label: Label
+    priority: Literal["low", "high"]
+    note: str | None = None
+    items: list[Item] = []
+    klass: str = Field("x", alias="class")
+
+
+def test_pydantic_contracts_are_stored_as_plain_json_and_load_back(as_):
+    dan = as_("dan")
+    vid, _ = dan.push(v(0, out=Ticket, inp=Item))
+    stored = dan.get_version(vid)["output_schema"]
+    assert "$ref" not in json.dumps(stored) and "$defs" not in json.dumps(stored)  # self-contained, portable
+    In, Out = contract_models(dan.get_version(vid))
+    ok = Out.model_validate_json('{"label": "bug", "priority": "low", "items": [{"sku": "A", "qty": 2}], "class": "y"}')
+    assert ok.model_dump(by_alias=True)["class"] == "y"
+    for bad in ('{"label": "spam", "priority": "low"}', '{"label": "bug", "priority": "low", "x": 1}',
+                '{"label": "bug", "priority": "low", "items": [{"sku": "A", "qty": "2"}]}'):  # strict: no coercion
+        with pytest.raises(ValidationError):
+            Out.model_validate_json(bad)
+    In.model_validate({"sku": "A", "qty": 1})
+
+
+def test_pydantic_changes_are_checked_like_any_other(as_):
+    dan = as_("dan")
+    dan.push(v(0, out=Ticket))
+
+    class Ticket2(Ticket):
+        """Same fields, new name and description: not a contract change."""
+    dan.push(v(0, out=Ticket2, prompt="reworded"))
+
+    class NoNull(Ticket):
+        note: str = ""  # never null now: apps that handled null still work
+    dan.push(v(1, out=NoNull))
+
+    class MayBeNull(NoNull):
+        priority: Literal["low", "high"] | None = None
+    with pytest.raises(ValueError, match="priority"):
+        dan.push(v(2, out=MayBeNull))
+
+
+@pytest.mark.parametrize("schema, says", [({"type": "string"}, "root must be an object"),
+                                          ({"type": "object", "properties": {"x": {"oneOf": [{}]}}}, "oneOf"),
+                                          ("not a schema", "Pydantic model class")])
+def test_contracts_that_are_not_pydantic_models_are_refused(as_, schema, says):
+    with pytest.raises(ValueError, match=says):
+        as_("dan").push(v(0, out=schema))
+
+
+def test_recursive_models_are_refused():
+    class Node(BaseModel):
+        kids: list["Node"] = []
+    with pytest.raises(ValueError, match="refers to itself"):
+        to_schema(Node)
 
 
 def test_api_explains_the_refusal(client):

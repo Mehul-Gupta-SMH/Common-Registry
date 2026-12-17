@@ -9,7 +9,7 @@ import psycopg
 
 from . import get_prompt
 from .evaluate import evaluate, output_hash, validate_judge
-from .model import OpenAICompatible
+from .model import LiteLLM
 from .store import ENVS, ROLES, SCHEMA, PostgresStore
 
 COLS = ["cases", "passing", "critical", "major", "precision", "recall", "tokens", "latency_ms"]
@@ -25,9 +25,7 @@ def _jsonl_lines(path):
 
 
 def _model():
-    if "MODEL_GATEWAY_URL" not in os.environ:
-        sys.exit("error: MODEL_GATEWAY_URL is not set (the model gateway the evaluator calls)")
-    return OpenAICompatible()
+    return LiteLLM()  # provider keys from env (ANTHROPIC_API_KEY, ...); MODEL_GATEWAY_URL/KEY optional
 
 
 def cmd_init_db(store, a):

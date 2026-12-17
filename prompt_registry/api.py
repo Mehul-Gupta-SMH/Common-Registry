@@ -2,7 +2,8 @@
 roles decide what each person may do and deployment history records who did it.
 
 Env: REGISTRY_DATABASE_URL (no user/password), EVAL_DATABASE_URL (the eval_job login),
-MODEL_GATEWAY_URL / MODEL_GATEWAY_KEY. Serve behind TLS: Basic auth sends passwords in every request.
+optional MODEL_GATEWAY_URL / MODEL_GATEWAY_KEY (else LiteLLM uses provider
+keys such as ANTHROPIC_API_KEY / OPENAI_API_KEY). Serve behind TLS: Basic auth sends passwords in every request.
 """
 import logging
 import os
@@ -19,7 +20,7 @@ from pydantic import BaseModel, Field
 
 from . import get_prompt
 from .evaluate import evaluate, output_hash, validate_judge
-from .model import OpenAICompatible
+from .model import LiteLLM
 from .store import PostgresStore
 
 log = logging.getLogger(__name__)
@@ -119,7 +120,7 @@ def _eval_store():
 def _in_background(fn, *args, **kw):
     s = _eval_store()
     try:
-        fn(s, OpenAICompatible(), *args, **kw)
+        fn(s, LiteLLM(), *args, **kw)
     except Exception:
         log.exception("%s failed", fn.__name__)  # evaluate() has already recorded the error on the run
     finally:

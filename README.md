@@ -30,15 +30,38 @@ create role ci login password '...' in role eval_job;
 **Agent apps** fetch the live prompt: `GET /api/prompts/{agent}?contract_major=1&env=prod`, or in Python
 `get_prompt(PostgresStore(url), "triage", 1, "prod")`, which falls back to the last good version if the database fails.
 
+**Contracts** are Pydantic models, stored as plain JSON Schema so any language can read them:
+
+```python
+class Ticket(BaseModel):
+    label: Literal["bug", "billing", "other"]
+    note: str | None = None
+
+store.push(dict(agent="triage", contract_major=1, contract_minor=0, prompt="...", model="anthropic/claude-opus-5-5",
+                params={}, input_schema=TicketIn, output_schema=Ticket, author="dan"))
+
+Input, Output = contract_models(get_prompt(store, "triage", 1))   # strict Pydantic models, rebuilt from the JSON
+answer = Output.model_validate_json(reply)
+```
+
+Nested models and enums are inlined, so each stored schema is self-contained. A JSON Schema pushed through the API
+or CLI must load back as a Pydantic model (object root, no `oneOf`/`allOf`/`not`, no recursion) or the push is refused.
+
 **Server** (API + UI at `/`, OpenAPI docs at `/docs`):
 
 ```bash
 export REGISTRY_DATABASE_URL="host=db dbname=registry"        # no user: each request logs in as the caller
 export EVAL_DATABASE_URL="postgresql://ci:...@db/registry"    # the eval_job login that runs evaluations
-export MODEL_GATEWAY_URL="https://gateway/v1" MODEL_GATEWAY_KEY="..."   # any OpenAI-compatible endpoint
-# 429s, 5xx and dropped connections are retried with backoff (Retry-After honoured); 4xx errors fail the run with the gateway's reason.
+export ANTHROPIC_API_KEY="..." OPENAI_API_KEY="..."        # keys for whichever providers your versions use
+# optional: send every call through one gateway or LiteLLM proxy instead
+# export MODEL_GATEWAY_URL="https://gateway/v1" MODEL_GATEWAY_KEY="..."
 registry serve --host 0.0.0.0 --port 8000
 ```
+
+**Models.** Every model call (prompt versions and judges) goes through [LiteLLM](https://docs.litellm.ai), so a
+version's `model` is any LiteLLM model name: `anthropic/claude-opus-5-5`, `gpt-4o`, `gemini/gemini-2.5-pro`,
+`openai/<name>` for an OpenAI-compatible server. `params` are passed through as-is. Rate limits, 5xx errors and
+dropped connections are retried with backoff (Retry-After honoured); other errors fail the run with the provider's reason.
 
 Every request uses HTTP Basic with the caller's own database login, so Postgres enforces all permissions. Serve it
 behind TLS.

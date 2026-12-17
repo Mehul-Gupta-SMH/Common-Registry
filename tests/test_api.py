@@ -15,7 +15,7 @@ def auth(user):
 def client(db_url, monkeypatch):
     monkeypatch.setenv("REGISTRY_DATABASE_URL", db_url)
     monkeypatch.setenv("EVAL_DATABASE_URL", db_url + " user=ci")
-    monkeypatch.setattr(api, "OpenAICompatible", lambda: FakeModel({"good": lambda d: {"label": d["want"]}}))
+    monkeypatch.setattr(api, "LiteLLM", lambda: FakeModel({"good": lambda d: {"label": d["want"]}}))
     return TestClient(api.app)
 
 

@@ -70,7 +70,9 @@ class PostgresStore:
 
     # versions and deployments
     def add_version(self, version: dict) -> int:
-        """Refuses a contract change that would break apps on an earlier minor of the same major."""
+        """Stores contracts as JSON Schema (Pydantic classes are converted) and refuses a change that would break
+        apps on an earlier minor of the same major."""
+        version = version | {k: contract.to_schema(version[k]) for k in ("input_schema", "output_schema")}
         contract.check(self._q("select * from prompt_version where agent = %s and contract_major = %s "
                                "order by contract_minor desc, id desc limit 1",
                                [version["agent"], version["contract_major"]]).fetchone(), version)
