@@ -190,6 +190,6 @@ A missed critical case makes the judge advisory only. Re-validate and re-score t
 ## Known gaps and open questions
 
 - No UI. Labelling needs `export` and `import` commands.
-- Contract versions are recorded but not checked.
+- Contract versions are checked on push: a minor must not break apps on an earlier minor of its major.
 - Restrict CI logs and traces, which can leak prompts.
 - Who keeps ground truth current? What counts as critical? Which judge model? Who approves prod?

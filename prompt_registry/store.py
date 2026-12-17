@@ -5,6 +5,8 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from . import contract
+
 SCHEMA = files(__package__).joinpath("schema.sql").read_text()
 ROLES = files(__package__).joinpath("roles.sql").read_text()
 ENVS = ("dev", "uat", "prod")
@@ -68,6 +70,10 @@ class PostgresStore:
 
     # versions and deployments
     def add_version(self, version: dict) -> int:
+        """Refuses a contract change that would break apps on an earlier minor of the same major."""
+        contract.check(self._q("select * from prompt_version where agent = %s and contract_major = %s "
+                               "order by contract_minor desc, id desc limit 1",
+                               [version["agent"], version["contract_major"]]).fetchone(), version)
         return self._insert("prompt_version", version)
 
     def push(self, version: dict) -> tuple[int, int | None]:
