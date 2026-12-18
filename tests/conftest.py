@@ -59,8 +59,8 @@ def as_(db_url):
 class FakeModel:
     """Versions' prompt names a behaviour: answers[prompt](input) -> output dict. 'JUDGE' grades text fields."""
 
-    def __init__(self, answers, tokens=100):
-        self.answers, self.tokens = answers, tokens
+    def __init__(self, answers, tokens=100, cost=None):
+        self.answers, self.tokens, self.cost = answers, tokens, cost
 
     def complete(self, version, user):
         data = json.loads(user)
@@ -71,4 +71,6 @@ class FakeModel:
             return {"text": json.dumps(v), "tokens": 10, "latency_ms": 1}
         out = self.answers[version["prompt"]](data)
         tokens = self.tokens[version["prompt"]] if isinstance(self.tokens, dict) else self.tokens
-        return {"text": out if isinstance(out, str) else json.dumps(out), "tokens": tokens, "latency_ms": 5}
+        cost = self.cost[version["prompt"]] if isinstance(self.cost, dict) else self.cost
+        return {"text": out if isinstance(out, str) else json.dumps(out), "tokens": tokens, "latency_ms": 5,
+                "cost_usd": cost}

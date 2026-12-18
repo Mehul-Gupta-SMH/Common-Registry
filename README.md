@@ -103,7 +103,9 @@ stay unchanged within a major.
   touches no hidden case could never ship.
 - **Judge validation**: grades with the full checker (code checks plus judge), since that is what decides
   releases. It needs at least 100 labelled outputs.
-- **Cost**: measured in tokens. No per-model prices are applied.
+- **Cost**: compared in dollars per case, from LiteLLM's price list, so a version can switch models fairly. Judge calls
+  are not counted. If either model has no listed price (self-hosted, or called through a proxy), tokens are compared
+  instead, and the check says so.
 - **Contract compatibility**: DESIGN.md left it to developers; the registry now checks it on every push.
 
 ## Not built yet
