@@ -14,7 +14,8 @@ def _litellm():
 
 class Model(Protocol):
     def complete(self, version: dict, user: str) -> dict:
-        """Run a prompt version on one input. Returns {"text", "tokens", "latency_ms"}."""
+        """Run a prompt version on one input. Returns {"text", "tokens", "latency_ms", "cost_usd"}.
+        cost_usd is None when the price of the model is unknown."""
 
 
 class LiteLLM:
@@ -57,6 +58,10 @@ class LiteLLM:
                     continue
                 msg = re.sub(r"^litellm\.\w+: (\w+: )?", "", " ".join(str(e).split()))
                 raise RuntimeError(f"{type(e).__name__}: {msg[:300]}") from None
+        try:  # LiteLLM's price list; a self-hosted or unlisted model has no price
+            cost = litellm.completion_cost(completion_response=r)
+        except Exception:
+            cost = None
         return {"text": r.choices[0].message.content or "",
                 "tokens": (r.usage.total_tokens if r.usage else 0) or 0,
-                "latency_ms": (time.monotonic() - start) * 1000}
+                "latency_ms": (time.monotonic() - start) * 1000, "cost_usd": cost or None}

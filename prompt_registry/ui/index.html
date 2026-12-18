@@ -494,7 +494,7 @@ async function versionsView(root, goto, openId) {
 // ---- runs ----
 let pollTimer = null;
 function fmt(x) { return typeof x === "number" ? (Number.isInteger(x) ? x : x.toFixed(3)) : x ?? ""; }
-const KEYS = ["cases", "passing", "critical", "major", "schema_invalid", "precision", "recall", "tokens", "latency_ms"];
+const KEYS = ["cases", "passing", "critical", "major", "schema_invalid", "precision", "recall", "tokens", "cost_usd", "latency_ms"];
 async function runsView(root, goto, openId) {
   const vid = txt("Version id"), st = txt("Status"), list = h("div"), detail = h("div", { tabIndex: -1 });
   const load = guard(async () => {
@@ -543,10 +543,13 @@ function evalBody(res, status) {
   if (res.candidate) {
     const c = res.candidate.all, b = res.baseline?.all, rate = m => m && m.cases ? 100 * m.passing / m.cases : null;
     const f3 = v => v == null ? "–" : (Math.round(v * 1000) / 10) + "%", n1 = v => v == null ? "–" : String(Math.round(v));
+    const usd = v => v == null ? "–" : "$" + (Math.abs(v) >= 0.01 ? v.toFixed(2) : Number(v.toPrecision(2)));
     k.push(tiles(
       tile("Cases passing", pct(rate(c)), `${c.passing} of ${c.cases}`, delta(rate(c), rate(b), true, v => Math.round(v) + " pts"), "#eddff7"),
       tile("Precision", f3(c.precision), "matched / (matched + extra + wrong)", delta(c.precision, b?.precision, true, v => (Math.round(v * 1000) / 10) + " pts")),
       tile("Recall", f3(c.recall), "matched / (matched + missing)", delta(c.recall, b?.recall, true, v => (Math.round(v * 1000) / 10) + " pts")),
+      c.cost_usd != null ? tile("Cost per case", usd(c.cost_usd), "mean, all repeats; judge excluded",
+        b?.cost_usd != null ? delta(c.cost_usd, b.cost_usd, false, usd) : null) : null,
       tile("Tokens per case", n1(c.tokens), "mean, all repeats", delta(c.tokens, b?.tokens, false, n1)),
       tile("Latency", n1(c.latency_ms) + " ms", "mean per call", delta(c.latency_ms, b?.latency_ms, false, v => n1(v) + " ms"))));
     const strata = Object.keys(res.candidate).filter(x => x !== "all").concat("all");

@@ -82,7 +82,7 @@ def _run_one(model, version, case, judge):
     res = model.complete(version, json.dumps(case["input"]))
     v = grade(res["text"], case, version["output_schema"], model, judge)
     return {**v, "text": res["text"], "hash": output_hash(res["text"]),
-            "tokens": res["tokens"], "latency_ms": res["latency_ms"]}
+            "tokens": res["tokens"], "latency_ms": res["latency_ms"], "cost_usd": res.get("cost_usd")}
 
 
 def run_versions(model: Model, versions: list[dict], cases: list[dict], judge: dict | None,
@@ -99,9 +99,17 @@ def run_versions(model: Model, versions: list[dict], cases: list[dict], judge: d
         "schema_ok": all(r["schema_ok"] for r in rs),
         **{k: sum(len(r[k]) for r in rs) for k in ("matched", "missing", "extra", "contradicted")},
         "tokens": mean(r["tokens"] for r in rs),
+        "cost_usd": _mean_known([r["cost_usd"] for r in rs]),  # the version's own calls; judge calls aren't counted
         "latency_ms": mean(r["latency_ms"] for r in rs),
         "runs": [{k: r[k] for k in ("text", "hash", "severity", "reason")} for r in rs],
     } for cid, rs in by_case.items()} for vid, by_case in grouped.items()}
+
+
+def _mean_known(xs, digits=None):
+    """Mean, or None if any value is unknown: a partial cost would compare unfairly."""
+    if not xs or any(x is None for x in xs):
+        return None
+    return round(mean(xs), digits) if digits else mean(xs)
 
 
 def _ratio(a, b):
@@ -125,6 +133,7 @@ def summarize(results: dict[int, dict], cases: list[dict], output_schema: dict) 
             "schema_invalid": sum(not r["schema_ok"] for r in rs),
             "precision": _ratio(m, m + ex + co), "recall": _ratio(m, m + mi),
             "tokens": round(mean(r["tokens"] for r in rs), 1) if rs else None,
+            "cost_usd": _mean_known([r["cost_usd"] for r in rs], 6),
             "latency_ms": round(mean(r["latency_ms"] for r in rs), 1) if rs else None,
         }
     out["all"]["classes"] = class_metrics(results, cases, output_schema)
@@ -192,11 +201,15 @@ def gate(cand: dict, base: dict | None, cases: list[dict]) -> list[dict]:
 def cost_latency(cand_sum: dict, base_sum: dict | None) -> list[dict]:
     if base_sum is None:
         return []
-    out = []
-    for k in ("tokens", "latency_ms"):
-        c, b = cand_sum["all"][k], base_sum["all"][k]
-        out.append({"check": f"{k} at most 20% above live", "passed": not b or c <= 1.2 * b, "detail": f"{b} -> {c}"})
-    return out
+    c, b = cand_sum["all"], base_sum["all"]
+    if c["cost_usd"] is not None and b["cost_usd"] is not None:  # dollars: tokens can't compare different models
+        cost = ("cost", b["cost_usd"], c["cost_usd"], f"${b['cost_usd']:.6f} -> ${c['cost_usd']:.6f} per case")
+    else:
+        cost = ("cost", b["tokens"], c["tokens"], f"{b['tokens']} -> {c['tokens']} tokens per case "
+                                                  "(no price for one of the models, so tokens are compared)")
+    return [{"check": f"{name} at most 20% above live", "passed": not was or now <= 1.2 * was, "detail": detail}
+            for name, was, now, detail in (cost, ("latency", b["latency_ms"], c["latency_ms"],
+                                                  f"{b['latency_ms']} -> {c['latency_ms']} ms"))]
 
 
 def judge_trusted(store: Store, judge_id: int, agent: str) -> bool:

@@ -71,7 +71,23 @@ def test_schema_and_cost_gates(setup):
     assert not next(c for c in r["checks"] if c["check"] == "output schema")["passed"]
     _, rid3 = dan.push(VERSION | {"prompt": "wordy"})
     r = evaluate(ci, FakeModel({"good": good, "wordy": good}, tokens={"good": 100, "wordy": 500}), rid3)
-    assert not next(c for c in r["checks"] if c["check"].startswith("tokens"))["passed"]
+    cost = next(c for c in r["checks"] if c["check"].startswith("cost"))
+    assert not cost["passed"] and "tokens are compared" in cost["detail"]  # no prices known: tokens decide
+
+
+def test_cost_gate_compares_dollars_when_prices_are_known(setup):
+    dan, _, ci, alice, _, _ = setup
+    base, rid = dan.push(VERSION | {"prompt": "good"})
+    evaluate(ci, FakeModel({"good": good}), rid)
+    alice.promote(base, "prod", "live")
+    prices = {"good": 0.002, "cheap": 0.0005, "pricey": 0.004}
+    for prompt, ok in (("cheap", True), ("pricey", False)):  # a cheaper model may well use more tokens
+        _, r_id = dan.push(VERSION | {"prompt": prompt})
+        r = evaluate(ci, FakeModel({"good": good, prompt: good}, tokens={"good": 100, prompt: 900},
+                                   cost=prices), r_id, repeats=1)
+        cost = next(c for c in r["checks"] if c["check"].startswith("cost"))
+        assert cost["passed"] is ok and "$" in cost["detail"], cost
+        assert r["candidate"]["all"]["cost_usd"] == prices[prompt]
 
 
 def test_gateway_failure_marks_run_error(setup):

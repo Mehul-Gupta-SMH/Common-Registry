@@ -12,7 +12,7 @@ from .evaluate import evaluate, output_hash, validate_judge
 from .model import LiteLLM
 from .store import ENVS, ROLES, SCHEMA, PostgresStore
 
-COLS = ["cases", "passing", "critical", "major", "precision", "recall", "tokens", "latency_ms"]
+COLS = ["cases", "passing", "critical", "major", "precision", "recall", "tokens", "cost_usd", "latency_ms"]
 
 
 def _json(obj):
