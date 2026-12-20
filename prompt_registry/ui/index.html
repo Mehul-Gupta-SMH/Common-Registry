@@ -464,7 +464,7 @@ async function versionsView(root, goto, openId) {
     detail.focus();
   });
   const f = {
-    agent: txt("Agent"), major: num("Contract major", 1, 0), minor: num("Contract minor", 0, 0), model: txt("Model (LiteLLM name, e.g. anthropic/claude-opus-5-5)"),
+    agent: txt("Agent"), major: num("Contract major", 1, 0), minor: num("Contract minor", 0, 0), model: txt("Model (LiteLLM name, or claude-code/<model> to use Claude Code)"),
     prompt: area("Prompt"), in: area("input_schema (JSON)", "{}"), out: area("output_schema (JSON)", "{}"),
     params: area("params (JSON)", "{}"), tools: area("tools (JSON array)", "[]"), ret: area("retrieval (JSON)", "{}"),
   };
