@@ -1,5 +1,8 @@
+import json
 import os
 import re
+import subprocess
+import tempfile
 import time
 from typing import Protocol
 
@@ -19,7 +22,8 @@ class Model(Protocol):
 
 
 class LiteLLM:
-    """Any model LiteLLM supports ("anthropic/claude-opus-5-5", "gpt-4o", "gemini/gemini-2.5-pro", "openai/<name>").
+    """Any model LiteLLM supports ("anthropic/claude-opus-5-5", "gpt-4o", "gemini/gemini-2.5-pro", "openai/<name>"),
+    or "claude-code/<model>" to run through the local Claude Code CLI on a Claude subscription (see claude_code).
 
     Provider keys come from the usual env vars (ANTHROPIC_API_KEY, OPENAI_API_KEY, ...). To route everything
     through one gateway or LiteLLM proxy, set api_base/api_key or MODEL_GATEWAY_URL / MODEL_GATEWAY_KEY.
@@ -33,6 +37,8 @@ class LiteLLM:
         self.timeout, self.retries = timeout, retries
 
     def complete(self, version: dict, user: str) -> dict:
+        if version["model"].startswith("claude-code/"):
+            return claude_code(version, user, self.timeout, self.retries)
         kw = dict(version["params"])
         if version.get("tools"):
             kw["tools"] = version["tools"]
@@ -65,3 +71,46 @@ class LiteLLM:
         return {"text": r.choices[0].message.content or "",
                 "tokens": (r.usage.total_tokens if r.usage else 0) or 0,
                 "latency_ms": (time.monotonic() - start) * 1000, "cost_usd": cost or None}
+
+
+def claude_code(version: dict, user: str, timeout: float = 120, retries: int = 4) -> dict:
+    """Run a version through the Claude Code CLI (`claude -p`), on the logged-in Claude account: no API key.
+
+    "claude-code/sonnet", "claude-code/claude-opus-5-5", ...: whatever `claude --model` accepts. A plain model call:
+    the version's prompt replaces Claude Code's system prompt, with no tools, settings, MCP servers or CLAUDE.md.
+    params may hold only "effort". cost_usd is the list price Claude Code reports, not what a subscription bills.
+    """
+    if version.get("tools") or set(version["params"]) - {"effort"}:
+        raise RuntimeError("claude-code models take no tools and only the 'effort' param, "
+                           f"not {sorted(set(version['params']) - {'effort'}) or 'tools'}")
+    for attempt in range(retries + 1):
+        start = time.monotonic()
+        with tempfile.TemporaryDirectory() as cwd:  # an empty folder: no CLAUDE.md or project settings get loaded
+            with open(f"{cwd}/system.txt", "w") as f:
+                f.write(version["prompt"])
+            cmd = ["claude", "-p", "--model", version["model"].removeprefix("claude-code/"),
+                   "--system-prompt-file", f"{cwd}/system.txt", "--tools", "", "--setting-sources", "",
+                   "--strict-mcp-config", "--no-session-persistence", "--disable-slash-commands",
+                   "--output-format", "json"]
+            if "effort" in version["params"]:
+                cmd += ["--effort", str(version["params"]["effort"])]
+            try:
+                p = subprocess.run(cmd, input=user, capture_output=True, text=True, timeout=timeout, cwd=cwd)
+            except FileNotFoundError:
+                raise RuntimeError("claude-code: the `claude` CLI is not installed on this machine") from None
+            except subprocess.TimeoutExpired:
+                p = None
+        try:
+            out = json.loads(p.stdout) if p else None
+        except ValueError:  # no JSON at all: not logged in, bad flag, ...: not worth retrying
+            raise RuntimeError(f"claude-code: {' '.join((p.stderr or p.stdout).split())[:300]}") from None
+        if out and not out.get("is_error"):
+            u = out.get("usage", {})
+            return {"text": out.get("result") or "", "latency_ms": (time.monotonic() - start) * 1000,
+                    "tokens": sum(u.get(k, 0) for k in ("input_tokens", "cache_creation_input_tokens",
+                                                         "cache_read_input_tokens", "output_tokens")),
+                    "cost_usd": out.get("total_cost_usd")}
+        code = out.get("api_error_status") if out else 408
+        if attempt == retries or not (code in (408, 429) or (code or 0) >= 500):
+            raise RuntimeError(f"claude-code {code}: {' '.join(str(out.get('result')).split())[:300]}")
+        time.sleep(min(2 ** attempt, 60))
