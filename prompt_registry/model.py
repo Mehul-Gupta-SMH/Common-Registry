@@ -21,6 +21,17 @@ class Model(Protocol):
         cost_usd is None when the price of the model is unknown."""
 
 
+def list_price(model: str, input_tokens: int, output_tokens: int) -> float | None:
+    """Dollars at LiteLLM's list price with no cache discount, or None if the model has no listed price.
+    Billed cost depends on what happens to be cached, which would make the live version (just evaluated) look
+    cheaper than a new one; the release gate needs both priced the same way."""
+    try:
+        return sum(_litellm().cost_per_token(model=model, prompt_tokens=input_tokens,
+                                             completion_tokens=output_tokens)) or None
+    except Exception:  # self-hosted or unlisted model
+        return None
+
+
 class LiteLLM:
     """Any model LiteLLM supports ("anthropic/claude-opus-5-5", "gpt-4o", "gemini/gemini-2.5-pro", "openai/<name>"),
     or "claude-code/<model>" to run through the local Claude Code CLI on a Claude subscription (see claude_code).
@@ -64,13 +75,10 @@ class LiteLLM:
                     continue
                 msg = re.sub(r"^litellm\.\w+: (\w+: )?", "", " ".join(str(e).split()))
                 raise RuntimeError(f"{type(e).__name__}: {msg[:300]}") from None
-        try:  # LiteLLM's price list; a self-hosted or unlisted model has no price
-            cost = litellm.completion_cost(completion_response=r)
-        except Exception:
-            cost = None
+        cost = list_price(version["model"], r.usage.prompt_tokens, r.usage.completion_tokens) if r.usage else None
         return {"text": r.choices[0].message.content or "",
                 "tokens": (r.usage.total_tokens if r.usage else 0) or 0,
-                "latency_ms": (time.monotonic() - start) * 1000, "cost_usd": cost or None}
+                "latency_ms": (time.monotonic() - start) * 1000, "cost_usd": cost}
 
 
 def claude_code(version: dict, user: str, timeout: float = 120, retries: int = 4) -> dict:
@@ -78,7 +86,7 @@ def claude_code(version: dict, user: str, timeout: float = 120, retries: int = 4
 
     "claude-code/sonnet", "claude-code/claude-opus-5-5", ...: whatever `claude --model` accepts. A plain model call:
     the version's prompt replaces Claude Code's system prompt, with no tools, settings, MCP servers or CLAUDE.md.
-    params may hold only "effort". cost_usd is the list price Claude Code reports, not what a subscription bills.
+    params may hold only "effort". cost_usd is the list price without cache discounts, not what a subscription bills.
     """
     if version.get("tools") or set(version["params"]) - {"effort"}:
         raise RuntimeError("claude-code models take no tools and only the 'effort' param, "
@@ -105,11 +113,13 @@ def claude_code(version: dict, user: str, timeout: float = 120, retries: int = 4
         except ValueError:  # no JSON at all: not logged in, bad flag, ...: not worth retrying
             raise RuntimeError(f"claude-code: {' '.join((p.stderr or p.stdout).split())[:300]}") from None
         if out and not out.get("is_error"):
-            u = out.get("usage", {})
+            u, used = out.get("usage", {}), out.get("modelUsage") or {}
+            sent = sum(u.get(k, 0) for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
+            got = u.get("output_tokens", 0)  # "haiku" -> the model that actually answered, to price it
+            name = max(used, key=lambda m: used[m].get("outputTokens", 0), default="")
             return {"text": out.get("result") or "", "latency_ms": (time.monotonic() - start) * 1000,
-                    "tokens": sum(u.get(k, 0) for k in ("input_tokens", "cache_creation_input_tokens",
-                                                         "cache_read_input_tokens", "output_tokens")),
-                    "cost_usd": out.get("total_cost_usd")}
+                    "tokens": sent + got,
+                    "cost_usd": list_price(used.get(name, {}).get("canonicalModel") or name, sent, got)}
         code = out.get("api_error_status") if out else 408
         if attempt == retries or not (code in (408, 429) or (code or 0) >= 500):
             raise RuntimeError(f"claude-code {code}: {' '.join(str(out.get('result')).split())[:300]}")

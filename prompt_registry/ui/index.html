@@ -88,6 +88,7 @@ main>h2:first-child,main>*:first-child>h2:first-child{margin-top:0}
 .tile[style]{border-color:transparent}
 .tl{font-size:13px;font-weight:500;color:var(--slate)}
 .tile strong{font-size:36px;font-weight:300;letter-spacing:-.54px;line-height:1.2}
+.tile strong.long{font-size:26px;line-height:43px}
 .ts{font-size:12px;color:var(--slate)}
 .delta{font-size:13px;font-weight:500;color:var(--slate)}.delta.up{color:#006c10}.delta.down{color:#a4262c}
 .board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:16px 0}
@@ -354,7 +355,7 @@ function heatmap({ rowsL, colsL, m, label, rowTitle, colTitle }) {
 }
 
 const tile = (label, value, sub, delta, tint) => h("div", { className: "tile", style: tint ? `background:${tint}` : null },
-  h("span", { className: "tl" }, label), h("strong", {}, value),
+  h("span", { className: "tl" }, label), h("strong", { className: String(value).length > 7 ? "long" : "" }, value),
   delta ? h("span", { className: "delta " + (delta.good === true ? "up" : delta.good === false ? "down" : "") }, delta.text) : null,
   sub ? h("span", { className: "ts" }, sub) : null);
 const tiles = (...t) => h("div", { className: "tiles" }, t);
@@ -493,7 +494,8 @@ async function versionsView(root, goto, openId) {
 
 // ---- runs ----
 let pollTimer = null;
-function fmt(x) { return typeof x === "number" ? (Number.isInteger(x) ? x : x.toFixed(3)) : x ?? ""; }
+function fmt(x) { if (typeof x !== "number") return x ?? "";
+  return Number.isInteger(x) ? x : Math.abs(x) < 0.01 ? Number(x.toPrecision(2)) : x.toFixed(3); }
 const KEYS = ["cases", "passing", "critical", "major", "schema_invalid", "precision", "recall", "tokens", "cost_usd", "latency_ms"];
 async function runsView(root, goto, openId) {
   const vid = txt("Version id"), st = txt("Status"), list = h("div"), detail = h("div", { tabIndex: -1 });
