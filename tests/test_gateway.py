@@ -1,4 +1,7 @@
 """The real HTTP connector against an emulated gateway: wire format, retries, and error reporting."""
+from unittest import mock
+
+import litellm
 import pytest
 
 from conftest import VERSION
@@ -52,3 +55,13 @@ def test_client_errors_fail_fast_with_the_gateways_reason(setup, key, model, say
         evaluate(ci, LiteLLM(gw.url, key), rid, repeats=1)
     assert says in ci.get_run(rid)["results"]["error"]
     assert len(gw.requests) <= 8  # no retries on 4xx: at most one request per worker
+
+
+def test_cost_ignores_prompt_caching():
+    """A cached reply is billed less; both versions must still be priced alike."""
+    usage = {"prompt_tokens": 1000, "completion_tokens": 100, "total_tokens": 1100,
+             "prompt_tokens_details": {"cached_tokens": 900}}
+    reply = litellm.ModelResponse(choices=[{"message": {"role": "assistant", "content": "{}"}}], usage=usage)
+    with mock.patch.object(litellm, "completion", return_value=reply):
+        r = LiteLLM().complete({"model": "gpt-4o", "params": {}, "prompt": "p"}, "{}")
+    assert r["cost_usd"] == pytest.approx(1000 * 2.5e-6 + 100 * 1e-5)

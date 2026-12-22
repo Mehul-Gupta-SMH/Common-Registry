@@ -60,14 +60,14 @@ registry serve --host 0.0.0.0 --port 8000
 
 **Models.** Every model call (prompt versions and judges) goes through [LiteLLM](https://docs.litellm.ai), so a
 version's `model` is any LiteLLM model name: `anthropic/claude-opus-5-5`, `gpt-4o`, `gemini/gemini-2.5-pro`,
-`openai/<name>` for an OpenAI-compatible server. `params` are passed through as-is.
+`openai/<name>` for an OpenAI-compatible server. `params` are passed through as-is. Rate limits, 5xx errors and
+dropped connections are retried with backoff (Retry-After honoured); other errors fail the run with the provider's reason.
 
 **No API key?** `claude-code/<model>` (`claude-code/haiku`, `claude-code/sonnet`, `claude-code/claude-opus-5-5`) runs
 the call through the Claude Code CLI (`claude -p`) on the machine's logged-in Claude account. The version's prompt
 replaces Claude Code's own; no tools, settings, MCP servers or CLAUDE.md are loaded. Only the `effort` param is
 accepted. Each call starts a CLI process (about 1–2 s), usage counts against the account's plan, and the cost shown is
-Claude Code's list-price figure, not what a subscription bills. Rate limits, 5xx errors and
-dropped connections are retried with backoff (Retry-After honoured); other errors fail the run with the provider's reason.
+the model's list price without cache discounts, not what a subscription bills.
 
 Every request uses HTTP Basic with the caller's own database login, so Postgres enforces all permissions. Serve it
 behind TLS.
@@ -109,9 +109,10 @@ stay unchanged within a major.
   touches no hidden case could never ship.
 - **Judge validation**: grades with the full checker (code checks plus judge), since that is what decides
   releases. It needs at least 100 labelled outputs.
-- **Cost**: compared in dollars per case, from LiteLLM's price list, so a version can switch models fairly. Judge calls
-  are not counted. If either model has no listed price (self-hosted, or called through a proxy), tokens are compared
-  instead, and the check says so.
+- **Cost**: compared in dollars per case, at LiteLLM's list price with no cache discount, so a version can switch
+  models fairly. Billed cost depends on what is cached, which would favour the live version. Judge calls are not
+  counted. If either model has no listed price (self-hosted, or called through a proxy), tokens are compared instead,
+  and the check says so.
 - **Contract compatibility**: DESIGN.md left it to developers; the registry now checks it on every push.
 
 ## Not built yet
